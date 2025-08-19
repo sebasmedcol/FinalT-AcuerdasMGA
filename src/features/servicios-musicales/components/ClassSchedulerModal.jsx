@@ -589,23 +589,11 @@ export const ClassSchedulerModal = ({ isOpen, onClose, onSubmit, editMode = fals
       const estado = (venta.estado || '').toLowerCase();
       const tipo = venta.tipo;
       const yaSeleccionado = beneficiariosSeleccionados.some(b => (b._id || b) === venta._id);
-      // LOG
-      console.log('[BENEFICIARIO FILTRO]', {
-        codigoVenta: venta.codigoVenta,
-        nombreCurso,
-        especialidadBuscada,
-        estado,
-        tipo,
-        yaSeleccionado,
-        pasaTipo: tipo === 'curso',
-        pasaEstado: estado === 'vigente',
-        pasaEspecialidad: nombreCurso.includes(especialidadBuscada),
-        pasaSeleccion: !yaSeleccionado
-      });
+      // Reglas: solo ventas tipo 'curso', estado 'vigente', curso EXACTAMENTE igual a la especialidad seleccionada
       if (tipo !== 'curso') return false;
       if (!venta.cursoId || typeof venta.cursoId !== 'object') return false;
       if (estado !== 'vigente') return false;
-      if (!nombreCurso.includes(especialidadBuscada)) return false;
+      if (!nombreCurso || nombreCurso !== especialidadBuscada) return false;
       if (yaSeleccionado) return false;
       return true;
     });

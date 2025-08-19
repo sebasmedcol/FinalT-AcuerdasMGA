@@ -17,7 +17,9 @@ const usuarioSchema = new mongoose.Schema({
     unique: true,
     lowercase: true,
     trim: true,
-    match: [/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 'Debe ser un correo electrónico válido']
+  // Permitir letras Unicode (incluida la 'ñ') usando property escapes y bandera 'u'
+    // Regex ASCII-only: no permite ñ ni letras acentuadas
+    match: [/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/, 'Debe ser un correo electrónico válido (solo ASCII)']
   },
   contrasena: {
     type: String,

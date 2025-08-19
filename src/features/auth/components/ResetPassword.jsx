@@ -7,8 +7,11 @@ import {
   Button,
   Typography,
   CircularProgress,
-  Alert
+  Alert,
+  InputAdornment,
+  IconButton
 } from '@mui/material';
+import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import { authService } from '../../../shared/services/auth.service';
 
@@ -21,6 +24,17 @@ const ResetPassword = () => {
     newPassword: '',
     confirmPassword: ''
   });
+  const [showPassword, setShowPassword] = useState({
+    newPassword: false,
+    confirmPassword: false
+  });
+
+  const handleClickShowPassword = (field) => {
+    setShowPassword(prev => ({
+      ...prev,
+      [field]: !prev[field]
+    }));
+  };
   
   const token = searchParams.get('token');
 
@@ -61,8 +75,8 @@ const ResetPassword = () => {
       toast.error('Por favor, ingrese la nueva contraseña');
       return false;
     }
-    if (passwords.newPassword.length < 6) {
-      toast.error('La contraseña debe tener al menos 6 caracteres');
+    if (passwords.newPassword.length < 8) {
+      toast.error('La contraseña debe tener al menos 8 caracteres');
       return false;
     }
     if (passwords.newPassword !== passwords.confirmPassword) {
@@ -86,7 +100,7 @@ const ResetPassword = () => {
       
       if (response.success) {
         toast.success('Contraseña restablecida exitosamente');
-        navigate('/auth');
+        window.location.href = '/';
       } else {
         toast.error(response.message || 'Error al restablecer la contraseña');
       }
@@ -140,7 +154,7 @@ const ResetPassword = () => {
           </Alert>
           <Button
             variant="contained"
-            onClick={() => navigate('/auth')}
+            onClick={() => navigate('/')}
           >
             Volver al Login
           </Button>
@@ -183,23 +197,70 @@ const ResetPassword = () => {
             fullWidth
             label="Nueva contraseña"
             name="newPassword"
-            type="password"
+            type={showPassword.newPassword ? 'text' : 'password'}
             value={passwords.newPassword}
             onChange={handleInputChange}
             margin="normal"
             required
-            helperText="Mínimo 6 caracteres"
+            helperText={
+              <Box component="div" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                <Typography
+                  variant="caption"
+                  color={passwords.newPassword.length >= 8 ? 'success.main' : 'text.secondary'}
+                >
+                  ✓ Mínimo 8 caracteres
+                </Typography>
+              </Box>
+            }
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={() => handleClickShowPassword('newPassword')}
+                    edge="end"
+                  >
+                    {showPassword.newPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
           />
 
           <TextField
             fullWidth
             label="Confirmar contraseña"
             name="confirmPassword"
-            type="password"
+            type={showPassword.confirmPassword ? 'text' : 'password'}
             value={passwords.confirmPassword}
             onChange={handleInputChange}
             margin="normal"
             required
+            helperText={
+              passwords.confirmPassword && (
+                <Typography
+                  variant="caption"
+                  color={passwords.newPassword === passwords.confirmPassword ? 'success.main' : 'error.main'}
+                >
+                  {passwords.newPassword === passwords.confirmPassword
+                    ? '✓ Las contraseñas coinciden'
+                    : '✗ Las contraseñas no coinciden'}
+                </Typography>
+              )
+            }
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={() => handleClickShowPassword('confirmPassword')}
+                    edge="end"
+                  >
+                    {showPassword.confirmPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
           />
 
           <Button
@@ -216,7 +277,7 @@ const ResetPassword = () => {
           <Button
             fullWidth
             variant="text"
-            onClick={() => navigate('/auth')}
+            onClick={() => navigate('/')}
             sx={{ mt: 1 }}
           >
             Volver al Login

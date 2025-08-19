@@ -21,6 +21,14 @@ const Usuarios = () => {
   const [formModalOpen, setFormModalOpen] = useState(false)
   const [roleAssignmentOpen, setRoleAssignmentOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordRequirements, setPasswordRequirements] = useState({
+    length: false,
+    uppercase: false,
+    lowercase: false,
+    number: false
+  })
   const [confirmationDialog, setConfirmationDialog] = useState({
     open: false,
     title: '',
@@ -100,9 +108,17 @@ const Usuarios = () => {
   }, []);
 
   const handleCreate = () => {
-    setIsEditing(false)
-    setSelectedUsuario(null)
-    setFormModalOpen(true)
+    setIsEditing(false);
+    setSelectedUsuario(null);
+    setPasswordError('');
+    setConfirmPassword('');
+    setPasswordRequirements({
+      length: false,
+      uppercase: false,
+      lowercase: false,
+      number: false
+    });
+    setFormModalOpen(true);
   }
 
   const handleEdit = async (usuario) => {
@@ -188,10 +204,73 @@ const Usuarios = () => {
     setDetailModalOpen(true);
   }
 
+  const handlePasswordChange = (value, formData, setFieldValue) => {
+    setFieldValue("contrasena", value);
+    
+    // Use setTimeout to avoid blocking input
+    setTimeout(() => {
+      validatePassword(value, formData?.confirmacionContrasena);
+      
+      // Sincronizar confirmación en estado si existe
+      if (formData?.confirmacionContrasena) {
+        setConfirmPassword(formData.confirmacionContrasena);
+      }
+    }, 0);
+  };
+
+  const handleConfirmPasswordChange = (value, formData, setFieldValue) => {
+    setFieldValue("confirmacionContrasena", value);
+    
+    // Use setTimeout to avoid blocking input
+    setTimeout(() => {
+      setConfirmPassword(value);
+      if (formData?.contrasena) {
+        validatePassword(formData.contrasena, value);
+      }
+    }, 0);
+  };
+
   const handleCloseDetail = () => {
     setDetailModalOpen(false)
     setSelectedUsuario(null)
   }
+
+  // Validación en tiempo real de la contraseña
+  const validatePassword = (password, confirmation) => {
+    const requirements = {
+      length: password?.length >= 8,
+      uppercase: /[A-Z]/.test(password || ''),
+      lowercase: /[a-z]/.test(password || ''),
+      number: /[0-9]/.test(password || '')
+    };
+
+    // Mantenemos el estado para otros usos, pero no lo usamos en formFields
+    setPasswordRequirements(requirements);
+
+    if (!password) {
+      setPasswordError('La contraseña es requerida');
+      return false;
+    }
+
+    if (!requirements.length) {
+      setPasswordError('La contraseña debe tener al menos 8 caracteres');
+      return false;
+    }
+
+    if (!requirements.uppercase || !requirements.lowercase || !requirements.number) {
+      setPasswordError('La contraseña debe contener al menos una letra mayúscula, una minúscula y un número');
+      return false;
+    }
+
+    const confirmToUse = typeof confirmation !== 'undefined' ? confirmation : confirmPassword;
+    if (confirmToUse && password !== confirmToUse) {
+      setPasswordError('Las contraseñas no coinciden');
+      return false;
+    }
+
+    setPasswordError('');
+    return true;
+  };
 
   const handleCloseForm = (action) => {
     if (action === 'assignRoles' && selectedUsuario) {
@@ -201,6 +280,14 @@ const Usuarios = () => {
       setFormModalOpen(false);
       setSelectedUsuario(null);
       setIsEditing(false);
+      setPasswordError('');
+      setConfirmPassword('');
+      setPasswordRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false
+      });
     }
   }
 
@@ -216,9 +303,9 @@ const Usuarios = () => {
         return;
       }
 
-      // Validar formato de correo
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(formData.correo)) {
+  // Validar formato de correo: permitir letras latinas con acentos y ñ
+  const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
+  if (!emailRegex.test(formData.correo)) {
         setAlert({
           open: true,
           message: 'El formato del correo electrónico no es válido',
@@ -228,23 +315,46 @@ const Usuarios = () => {
       }
 
       // Validar contraseña si es un nuevo usuario
-      if (!isEditing && (!formData.contrasena || formData.contrasena.length < 8)) {
-        setAlert({
-          open: true,
-          message: 'La contraseña debe tener al menos 8 caracteres',
-          severity: 'error'
-        });
-        return;
-      }
+      if (!isEditing) {
+        if (!formData.contrasena) {
+          setAlert({
+            open: true,
+            message: 'La contraseña es requerida',
+            severity: 'error'
+          });
+          return;
+        }
 
-      // Validar que las contraseñas coincidan
-      if (!isEditing && formData.contrasena !== formData.confirmacionContrasena) {
-        setAlert({
-          open: true,
-          message: 'Las contraseñas no coinciden',
-          severity: 'error'
-        });
-        return;
+        if (formData.contrasena.length < 8) {
+          setAlert({
+            open: true,
+            message: 'La contraseña debe tener al menos 8 caracteres',
+            severity: 'error'
+          });
+          return;
+        }
+
+        const hasUpperCase = /[A-Z]/.test(formData.contrasena);
+        const hasLowerCase = /[a-z]/.test(formData.contrasena);
+        const hasNumber = /[0-9]/.test(formData.contrasena);
+
+        if (!hasUpperCase || !hasLowerCase || !hasNumber) {
+          setAlert({
+            open: true,
+            message: 'La contraseña debe contener al menos una letra mayúscula, una minúscula y un número',
+            severity: 'error'
+          });
+          return;
+        }
+
+        if (formData.contrasena !== formData.confirmacionContrasena) {
+          setAlert({
+            open: true,
+            message: 'Las contraseñas no coinciden',
+            severity: 'error'
+          });
+          return;
+        }
       }
 
       const { confirmacionContrasena, rolId, contrasena, telefono, direccion, especialidades, ...userData } = formData;
@@ -331,21 +441,37 @@ const Usuarios = () => {
         // Crear la asignación de rol si se proporcionó un rolId
         if (rolId) {
           try {
-            await usuariosHasRolService.create({
-              usuarioId: newUser._id,
-              rolId: rolId
-            });
+            console.log('Creando asignación de rol para:', { usuarioId: newUser._id, rolId });
             
-            // Obtener el rol completo
+            // Verificar que el rol existe
             const rol = await rolesService.getById(rolId);
+            if (!rol) {
+              throw new Error(`Rol con ID ${rolId} no encontrado`);
+            }
+            
+            // Crear la asignación de rol
+            const asignacionData = {
+              usuarioId: String(newUser._id),
+              rolId: typeof rolId === 'object' ? (rolId._id || rolId.id || String(rolId)) : String(rolId)
+            };
+            
+            console.log('Datos de asignación:', asignacionData);
+            
+            const asignacionResult = await usuariosHasRolService.create(asignacionData);
+            console.log('Resultado de asignación:', asignacionResult);
             
             // Añadir el rol al nuevo usuario
             newUser.roles = rol ? [rol] : [];
             
           } catch (rolError) {
+            console.error('Error al asignar rol:', rolError);
             // Si falla la asignación del rol, eliminar el usuario creado
-            await usuariosService.delete(newUser._id);
-            throw new Error(`Error al asignar el rol: ${rolError.message}`);
+            try {
+              await usuariosService.delete(newUser._id);
+            } catch (deleteError) {
+              console.error('Error al eliminar usuario tras fallo de rol:', deleteError);
+            }
+            throw new Error(`Error al asignar el rol: ${rolError.message || rolError}`);
           }
         } else {
           newUser.roles = [];
@@ -406,6 +532,45 @@ const Usuarios = () => {
 
   // Estado para controlar los campos adicionales del profesor
   const [showProfesorFields, setShowProfesorFields] = useState(false);
+
+  // Cursos (usados como especialidades en el formulario de usuarios/profesores)
+  const [cursosOptions, setCursosOptions] = useState([]);
+
+  // Lista por defecto (fallback) en caso de que la API no responda
+  const defaultCursos = [
+    { value: "Piano", label: "Piano" },
+    { value: "Guitarra", label: "Guitarra" },
+    { value: "Violín", label: "Violín" },
+    { value: "Batería", label: "Batería" },
+    { value: "Canto", label: "Canto" },
+    { value: "Flauta", label: "Flauta" },
+    { value: "Saxofón", label: "Saxofón" },
+    { value: "Trompeta", label: "Trompeta" },
+    { value: "Bajo", label: "Bajo" },
+    { value: "Teoría Musical", label: "Teoría Musical" }
+  ];
+
+  const fetchCursos = async () => {
+    try {
+      const response = await axios.get('http://localhost:3000/api/cursos');
+      if (!Array.isArray(response.data)) {
+        setCursosOptions(defaultCursos);
+        return;
+      }
+
+      const nombresUnicos = [...new Set(
+        response.data
+          .filter(c => c && c.estado === true && c.nombre)
+          .map(c => c.nombre.toString())
+      )].sort();
+
+      const options = nombresUnicos.map(n => ({ value: n, label: n }));
+      setCursosOptions(options.length > 0 ? options : defaultCursos);
+    } catch (error) {
+      console.error('Error al cargar cursos (para especialidades):', error);
+      setCursosOptions(defaultCursos);
+    }
+  };
   
   // Cuando se abre el formulario para editar, verificar si el usuario ya tiene rol de profesor
   useEffect(() => {
@@ -454,7 +619,14 @@ const Usuarios = () => {
     }
   }, [isEditing, selectedUsuario?._id, roles]);
 
+  // Cargar cursos al montar el componente
+  useEffect(() => {
+    fetchCursos();
+  }, []);
+
   // Definir los campos del formulario según el modo (crear o editar)
+
+
   const formFields = useMemo(() => [
     // Solo mostrar campo de rol al crear nuevo usuario, no al editar
     ...(!isEditing ? [{
@@ -533,18 +705,7 @@ const Usuarios = () => {
           if (!value || !Array.isArray(value) || value.length === 0) return "Debe seleccionar al menos una especialidad";
           return null;
         },
-        options: [
-          { value: "Piano", label: "Piano" },
-          { value: "Guitarra", label: "Guitarra" },
-          { value: "Violín", label: "Violín" },
-          { value: "Batería", label: "Batería" },
-          { value: "Canto", label: "Canto" },
-          { value: "Flauta", label: "Flauta" },
-          { value: "Saxofón", label: "Saxofón" },
-          { value: "Trompeta", label: "Trompeta" },
-          { value: "Bajo", label: "Bajo" },
-          { value: "Teoría Musical", label: "Teoría Musical" }
-        ]
+        options: cursosOptions
       }
     ] : []),
     { 
@@ -580,16 +741,27 @@ const Usuarios = () => {
       label: "N° Documento", 
       type: "text", 
       required: true,
-      validation: (value) => !value ? "El número de documento es requerido" : null
+      maxLength: 11,
+      validation: (value) => {
+        if (!value) return "El número de documento es requerido";
+        if (!/^\d+$/.test(value)) return "El documento debe contener solo números";
+        if (value.length > 11) return "El documento no puede tener más de 11 caracteres";
+        return null;
+      }
     },
     { 
       id: "correo", 
       label: "Correo", 
-      type: "email", 
+      // Usamos text en lugar de email para evitar la validación HTML5 del navegador
+      // (que puede rechazar caracteres Unicode en la parte del dominio). Validamos manualmente
+      // con una expresión que acepta letras Unicode (incluida la 'ñ').
+      type: "text", 
       required: true,
       validation: (value) => {
         if (!value) return "El correo es requerido";
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "El correo no es válido";
+  // Permitir letras latinas (incluye ñ y vocales acentuadas) en local y dominio
+  const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
+        if (!emailRegex.test(value)) return "El correo no es válido";
         return null;
       }
     },
@@ -600,22 +772,58 @@ const Usuarios = () => {
         label: "Contraseña", 
         type: "password", 
         required: true,
+        maxLength: 15,
         validation: (value) => {
           if (!value) return "La contraseña es requerida";
-          const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%?&])[A-Za-z\d@$!%?&]{8,}$/;
-          return passwordRegex.test(value) ? null : "La contraseña debe tener mínimo 8 caracteres con mayúsculas, minúsculas, números y símbolos";
-        }
+          if (value.length < 8) return "La contraseña debe tener al menos 8 caracteres";
+          
+          const hasUpperCase = /[A-Z]/.test(value);
+          const hasLowerCase = /[a-z]/.test(value);
+          const hasNumber = /[0-9]/.test(value);
+          
+          if (!hasUpperCase || !hasLowerCase || !hasNumber) {
+            return "La contraseña debe contener al menos una letra mayúscula, una minúscula y un número";
+          }
+          return null;
+        },
+        validateOnChange: true,
+        helperText: (value) => {
+          const reqs = {
+            length: value?.length >= 8,
+            uppercase: /[A-Z]/.test(value || ''),
+            lowercase: /[a-z]/.test(value || ''),
+            number: /[0-9]/.test(value || '')
+          };
+          
+          const messages = [];
+          messages.push((reqs.length ? '✓' : '•') + ' Mínimo 8 caracteres');
+          messages.push((reqs.uppercase ? '✓' : '•') + ' Al menos una mayúscula');
+          messages.push((reqs.lowercase ? '✓' : '•') + ' Al menos una minúscula');
+          messages.push((reqs.number ? '✓' : '•') + ' Al menos un número');
+          
+          return messages.join(' | ');
+        },
+        onChange: (value, formData, setFieldValue) => handlePasswordChange(value, formData, setFieldValue)
       },
       { 
         id: "confirmacionContrasena", 
         label: "Confirmar Contraseña", 
         type: "password", 
         required: true,
+        maxLength: 15,
         validation: (value, formData) => {
           if (!value) return "La confirmación de contraseña es requerida";
-          if (value !== formData.contrasena) return "Las contraseñas no coinciden";
+          if (formData && value !== formData.contrasena) return "Las contraseñas no coinciden";
           return null;
-        }
+        },
+        validateOnChange: true,
+        helperText: (value, formData) => {
+          if (!value) return '';
+          return value === formData?.contrasena
+            ? '✓ Las contraseñas coinciden'
+            : 'Las contraseñas no coinciden';
+        },
+        onChange: (value, formData, setFieldValue) => handleConfirmPasswordChange(value, formData, setFieldValue)
       }
     ] : []),
     { id: "estado", label: "Estado", type: "switch", defaultValue: true },
@@ -647,14 +855,16 @@ const Usuarios = () => {
         console.log('No había asignaciones anteriores o error al eliminar:', error);
       }
 
-      // Crear nuevas asignaciones para cada rol seleccionado
-      console.log('Creando asignaciones para roles:', roleIds);
-      const assignmentPromises = roleIds.map(roleId => {
+      // Normalizar a strings para evitar enviar objetos completos
+      const normalizedUserId = typeof userId === 'object' ? (userId._id || userId.id || String(userId)) : String(userId);
+      const normalizedRoleIds = roleIds.map(r => typeof r === 'object' ? (r._id || r.id || String(r)) : String(r));
+      console.log('Creando asignaciones para roles (normalizados):', normalizedRoleIds);
+      const assignmentPromises = normalizedRoleIds.map(roleId => {
         const newAssignment = {
-          usuarioId: userId,
+          usuarioId: normalizedUserId,
           rolId: roleId,
           estado: true,
-          esPrimario: roleId === primaryRoleId
+          esPrimario: roleId === (primaryRoleId && (primaryRoleId._id || primaryRoleId.id || primaryRoleId))
         };
         console.log('Creando asignación:', newAssignment);
         return usuariosHasRolService.create(newAssignment);

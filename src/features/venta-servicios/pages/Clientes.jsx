@@ -245,6 +245,21 @@ const Clientes = () => {
         };
         const usuarioResponse = await axios.post('http://localhost:3000/api/usuarios', usuarioData);
         const usuarioId = usuarioResponse.data._id;
+        
+        // Enviar correo de bienvenida
+        try {
+          await axios.post('http://localhost:3000/api/email/welcome', {
+            email: formDataSinConfirmacion.correo,
+            nombre: formDataSinConfirmacion.nombre,
+            apellido: formDataSinConfirmacion.apellido,
+            username: formDataSinConfirmacion.correo,
+            password: formDataSinConfirmacion.contrasena
+          });
+          console.log('Correo de bienvenida enviado correctamente');
+        } catch (emailError) {
+          console.error('Error al enviar correo de bienvenida:', emailError);
+          // Continuamos con el proceso aunque falle el envío del correo
+        }
 
         // Step 2: Get Role ID
         console.log('Obteniendo roles...');
@@ -340,7 +355,7 @@ const Clientes = () => {
       // Mostrar alerta de éxito
       setSnackbar({
         open: true,
-        message: isEditing ? 'Cliente actualizado correctamente.' : 'Cliente creado correctamente.',
+        message: isEditing ? 'Cliente actualizado correctamente.' : 'Cliente creado correctamente. Se ha enviado un correo de bienvenida.',
         severity: 'success'
       });
     } catch (error) {
@@ -563,19 +578,15 @@ const Clientes = () => {
             type: 'password', 
             required: !isEditing, 
             section: 'datos_contacto',
-            maxLength: 15,
+            maxLength: 10,
             validate: (value) => {
               // Si estamos editando y no se proporciona valor, no validamos
               if (isEditing && !value) return null;
               
               // Si no estamos editando o se proporciona un valor, validamos
               if (!isEditing || value) {
-                if (value.length < 8) {
-                  return 'La contraseña debe tener al menos 8 caracteres';
-                }
-                
-                if (value.length > 15) {
-                  return 'La contraseña no debe exceder los 15 caracteres';
+                if (value.length > 10) {
+                  return 'La contraseña no debe exceder los 10 caracteres';
                 }
                 
                 // Verificar que contenga al menos una letra mayúscula, una minúscula y un número
@@ -599,7 +610,7 @@ const Clientes = () => {
             type: 'password', 
             required: !isEditing, 
             section: 'datos_contacto',
-            maxLength: 15,
+            maxLength: 10,
             validate: (value, formData) => {
               // Si estamos editando y no hay contraseña nueva, no validamos
               if (isEditing && !formData.contrasena) return null;
@@ -633,9 +644,9 @@ const Clientes = () => {
               { value: 'NIT', label: 'NIT' }
             ]
           },
-          { id: 'numero_de_documento', label: 'Número de Documento', type: 'text', required: true, section: 'datos_personales', maxLength: 15 },
-          { id: 'telefono', label: 'Teléfono', type: 'text', required: true, section: 'datos_contacto', maxLength: 15 },
-          { id: 'direccion', label: 'Dirección', type: 'text', required: true, section: 'datos_contacto', maxLength: 15 },
+          { id: 'numero_de_documento', label: 'Número de Documento', type: 'text', required: true, section: 'datos_personales', maxLength: 10 },
+          { id: 'telefono', label: 'Teléfono', type: 'text', required: true, section: 'datos_contacto', maxLength: 10 },
+          { id: 'direccion', label: 'Dirección', type: 'text', required: true, section: 'datos_contacto', maxLength: 10 },
           { 
             id: 'fechaDeNacimiento', 
             label: 'Fecha de Nacimiento', 

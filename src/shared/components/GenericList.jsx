@@ -1,5 +1,6 @@
 "use client"
 
+
 import { useState, useContext } from "react"
 import { ThemeContext } from "../contexts/ThemeContext"
 import {
@@ -39,6 +40,7 @@ import {
 } from "@mui/icons-material"
 import * as XLSX from "xlsx"
 
+
 export const GenericList = ({
   data,
   columns,
@@ -55,6 +57,7 @@ export const GenericList = ({
   showDeleteButton = true,
   showCancelButton = true,
   showViewButton = true,
+  customSearch, // Optional: (row, searchTerm) => boolean
 }) => {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(5)
@@ -62,9 +65,11 @@ export const GenericList = ({
   const [statusFilter, setStatusFilter] = useState("all") // 'all', 'active', 'inactive'
   const [statusColumnMenuAnchor, setStatusColumnMenuAnchor] = useState(null)
 
+
   // State for custom filters
   const [columnFilters, setColumnFilters] = useState({})
   const [columnMenuAnchors, setColumnMenuAnchors] = useState({})
+
 
   const handleColumnClick = (columnId, event) => {
     setColumnMenuAnchors({
@@ -73,12 +78,14 @@ export const GenericList = ({
     })
   }
 
+
   const handleColumnMenuClose = (columnId) => {
     setColumnMenuAnchors({
       ...columnMenuAnchors,
       [columnId]: null,
     })
   }
+
 
   const handleFilterChange = (columnId, value) => {
     setColumnFilters({
@@ -88,21 +95,26 @@ export const GenericList = ({
     handleColumnMenuClose(columnId)
   }
 
+
   // Legacy status filter handlers (for backward compatibility)
   const handleStatusColumnClick = (event) => {
     setStatusColumnMenuAnchor(event.currentTarget)
   }
 
+
   const handleStatusMenuClose = () => {
     setStatusColumnMenuAnchor(null)
   }
+
 
   const handleStatusFilterChange = (value) => {
     setStatusFilter(value)
     handleStatusMenuClose()
   }
 
+
   const { darkMode } = useContext(ThemeContext)
+
 
   // Función para exportar datos a Excel
   const exportToExcel = () => {
@@ -117,33 +129,45 @@ export const GenericList = ({
       return newRow
     })
 
+
     // Crear una nueva hoja de cálculo
     const worksheet = XLSX.utils.json_to_sheet(dataToExport)
+
 
     // Crear un nuevo libro
     const workbook = XLSX.utils.book_new()
 
+
     // Añadir la hoja al libro
     XLSX.utils.book_append_sheet(workbook, worksheet, "Datos")
+
 
     // Generar el archivo y descargarlo
     XLSX.writeFile(workbook, `${title || "Datos"}.xlsx`)
   }
 
+
   const handleChangePage = (event, newPage) => {
     setPage(newPage)
   }
+
 
   const handleChangeRowsPerPage = (event) => {
     setRowsPerPage(Number.parseInt(event.target.value, 10))
     setPage(0)
   }
 
+
   // Filter data based on search term, status, and custom filters
   const filteredData = data.filter((row) => {
     // Search term filter
     const matchesSearch =
-      !searchTerm || columns.some((column) => String(row[column.id]).toLowerCase().includes(searchTerm.toLowerCase()))
+      !searchTerm || (
+        typeof customSearch === 'function'
+          ? customSearch(row, searchTerm)
+          : columns.some((column) => String(row[column.id]).toLowerCase().includes(searchTerm.toLowerCase()))
+      )
+
 
     // Status filter (legacy)
     let matchesStatus = true
@@ -157,6 +181,7 @@ export const GenericList = ({
       }
     }
 
+
     // Custom column filters
     let matchesCustomFilters = true
     Object.keys(columnFilters).forEach((columnId) => {
@@ -166,10 +191,13 @@ export const GenericList = ({
       }
     })
 
+
     return matchesSearch && matchesStatus && matchesCustomFilters
   })
 
+
   const paginatedData = filteredData.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+
 
   // Calculate total pages
   const totalPages = Math.ceil(filteredData.length / rowsPerPage)
@@ -177,6 +205,7 @@ export const GenericList = ({
   for (let i = 0; i < totalPages; i++) {
     pageNumbers.push(i)
   }
+
 
   return (
     <Box
@@ -268,6 +297,7 @@ export const GenericList = ({
             </IconButton>
           </Tooltip>
 
+
           {onCreate && (
             <Button
               variant="contained"
@@ -290,7 +320,7 @@ export const GenericList = ({
               Crear Nuevo
             </Button>
           )}
-          
+         
           {/* Render custom actions */}
           {customActions.map((action, index) => (
             <Button
@@ -298,7 +328,7 @@ export const GenericList = ({
               variant="contained"
               onClick={action.onClick}
               sx={{
-                backgroundColor: action.color === 'success' ? "#2e7d32" : 
+                backgroundColor: action.color === 'success' ? "#2e7d32" :
                                 action.color === 'error' ? "#d32f2f" :
                                 action.color === 'warning' ? "#ed6c02" :
                                 "#0455a2",
@@ -311,7 +341,7 @@ export const GenericList = ({
                 py: 0.75,
                 borderRadius: 1,
                 "&:hover": {
-                  backgroundColor: action.color === 'success' ? "#1b5e20" : 
+                  backgroundColor: action.color === 'success' ? "#1b5e20" :
                                   action.color === 'error' ? "#b71c1c" :
                                   action.color === 'warning' ? "#e65100" :
                                   "#034089",
@@ -323,6 +353,7 @@ export const GenericList = ({
           ))}
         </Box>
       </Box>
+
 
       <Box
         sx={{
@@ -381,6 +412,7 @@ export const GenericList = ({
           Registros
         </Typography>
       </Box>
+
 
       <TableContainer
         sx={{
@@ -581,6 +613,7 @@ export const GenericList = ({
         </Table>
       </TableContainer>
 
+
       {/* Menú desplegable para filtrar por estado (legacy) */}
       <Menu
         anchorEl={statusColumnMenuAnchor}
@@ -663,6 +696,7 @@ export const GenericList = ({
         </MenuItem>
       </Menu>
 
+
       {/* Dynamic filter menus for columns with filterOptions */}
       {columns
         .filter((col) => col.filterOptions)
@@ -743,6 +777,7 @@ export const GenericList = ({
           </Menu>
         ))}
 
+
       <Box
         sx={{
           display: "flex",
@@ -764,6 +799,7 @@ export const GenericList = ({
           {`Mostrando ${page * rowsPerPage + 1} a ${Math.min((page + 1) * rowsPerPage, filteredData.length)} de ${filteredData.length} registros`}
         </Typography>
 
+
         <Stack direction="row" spacing={0.5} sx={{ justifyContent: "center" }}>
           <Button
             disabled={page === 0}
@@ -783,6 +819,7 @@ export const GenericList = ({
           >
             <PreviousIcon fontSize="small" />
           </Button>
+
 
           {pageNumbers.length <= 5 ? (
             pageNumbers.map((pageNum) => (
@@ -823,7 +860,9 @@ export const GenericList = ({
                 </Button>
               )}
 
+
               {page > 2 && <Typography sx={{ alignSelf: "center", color: "#666" }}>...</Typography>}
+
 
               {page > 0 && (
                 <Button
@@ -841,6 +880,7 @@ export const GenericList = ({
                 </Button>
               )}
 
+
               <Button
                 variant="contained"
                 sx={{
@@ -853,6 +893,7 @@ export const GenericList = ({
               >
                 {page + 1}
               </Button>
+
 
               {page < totalPages - 1 && (
                 <Button
@@ -870,7 +911,9 @@ export const GenericList = ({
                 </Button>
               )}
 
+
               {page < totalPages - 3 && <Typography sx={{ alignSelf: "center", color: "#666" }}>...</Typography>}
+
 
               {page < totalPages - 2 && (
                 <Button
@@ -889,6 +932,7 @@ export const GenericList = ({
               )}
             </>
           )}
+
 
           <Button
             disabled={page >= totalPages - 1}

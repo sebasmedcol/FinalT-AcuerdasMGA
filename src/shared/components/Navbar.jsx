@@ -112,6 +112,18 @@ const Navbar = ({ onMenuClick, isDrawerCollapsed, toggleDrawerCollapse }) => {
           <Typography variant="h6" component="div" sx={{ fontWeight: "bold" }}>
             TeAcuerdas
           </Typography>
+          <IconButton
+            color="inherit"
+            aria-label="open drawer"
+            edge="start"
+            onClick={onMenuClick}
+            sx={{
+              marginLeft: 2,
+              display: { sm: "none" },
+            }}
+          >
+            <MenuIcon />
+          </IconButton>
         </Box>
 
         <Box sx={{ flexGrow: 1 }} />

@@ -451,7 +451,7 @@ const Beneficiarios = () => {
   };
 
   const validateDocument = (documento) => {
-    const documentRegex = /^[0-9]{6,15}$/;
+    const documentRegex = /^[0-9]{6,10}$/;
     return documentRegex.test(documento);
   };
 
@@ -638,6 +638,21 @@ const Beneficiarios = () => {
       console.log('Datos del beneficiario a crear:', beneficiarioData);
       await apiClient.post('/api/beneficiarios', beneficiarioData);
       
+      // Enviar correo de bienvenida
+      try {
+        await apiClient.post('/api/email/welcome', {
+          email: finalFormData.correo,
+          nombre: finalFormData.nombre,
+          apellido: finalFormData.apellido,
+          username: finalFormData.correo,
+          password: finalFormData.contrasena
+        });
+        console.log('Correo de bienvenida enviado correctamente');
+      } catch (emailError) {
+        console.error('Error al enviar correo de bienvenida:', emailError);
+        // Continuamos con el proceso aunque falle el envío del correo
+      }
+      
       // Limpiar formulario y cerrar modal
       setFormData({});
       setConfirmPassword('');
@@ -647,7 +662,7 @@ const Beneficiarios = () => {
       handleCloseCreateBeneficiarioModal();
       
       // Mostrar mensaje de éxito con Snackbar
-      setAlertMessage('Beneficiario creado exitosamente');
+      setAlertMessage('Beneficiario creado exitosamente. Se ha enviado un correo de bienvenida.');
       setAlertSeverity('success');
       setAlertOpen(true);
       
@@ -1051,17 +1066,17 @@ const Beneficiarios = () => {
             label: 'N° Documento', 
             type: 'text', 
             required: true,
-            maxLength: 15,
+            maxLength: 10,
             validation: (value) => {
               if (!value || value.trim().length === 0) {
                 return 'El número de documento es requerido';
               }
               if (!validateDocument(value.replace(/\D/g, ''))) {
-                return 'Debe contener solo números, entre 6 y 15 dígitos';
+                return 'Debe contener maximo 10 Caracteres';
               }
               return null;
             },
-            helperText: 'Solo números, entre 6 y 15 dígitos',
+            helperText: 'maximo 10 caracteres',
             onChange: (value, formData, setFieldValue) => {
               setFormData(prev => ({ ...prev, numero_de_documento: value }));
               setFieldValue('numero_de_documento', value);
@@ -1093,7 +1108,7 @@ const Beneficiarios = () => {
             label: 'Teléfono', 
             type: 'text', 
             required: true,
-            maxLength: 15,
+            maxLength: 10,
             onChange: (value, formData, setFieldValue) => {
               setFormData(prev => ({ ...prev, telefono: value }));
               setFieldValue('telefono', value);
@@ -1126,13 +1141,13 @@ const Beneficiarios = () => {
             label: 'Contraseña', 
             type: 'password', 
             required: true, 
-            maxLength: 15,
+            maxLength: 10,
             validation: (value) => {
               if (!value || value.length === 0) {
                 return 'La contraseña es requerida';
               }
-              if (value.length < 8) {
-                return 'Debe tener al menos 8 caracteres';
+              if (value.length > 10) {
+                return 'La contraseña no debe exceder los 10 caracteres';
               }
               
               // Verificar que contenga al menos una letra mayúscula, una minúscula y un número
@@ -1155,7 +1170,7 @@ const Beneficiarios = () => {
                 <>
                   <ul style={{ margin: '4px 0', paddingLeft: '20px', listStyleType: 'none' }}>
                     <li style={{ color: passwordRequirements.length ? 'green' : 'inherit' }}>
-                      {passwordRequirements.length ? '✓' : '•'} Mínimo 8 caracteres
+                      {passwordRequirements.length ? '✓' : '•'} maximo 10 caracteres
                     </li>
                     <li style={{ color: passwordRequirements.uppercase ? 'green' : 'inherit' }}>
                       {passwordRequirements.uppercase ? '✓' : '•'} Al menos una mayúscula
@@ -1181,7 +1196,7 @@ const Beneficiarios = () => {
             label: 'Confirmar Contraseña', 
             type: 'password', 
             required: true, 
-            maxLength: 15,
+            maxLength: 10,
             placeholder: 'Confirme su contraseña',
             validation: (value, formData) => {
               if (!value || value.length === 0) {

@@ -437,6 +437,21 @@ const VentaMatriculas = () => {
             const beneficiarioResponse = await axios.post(`${API_BASE_URL}/beneficiarios`, beneficiarioPayload)
             beneficiarioId = beneficiarioResponse.data._id
 
+            // Enviar correo de bienvenida SOLO al crear beneficiario desde el form
+            try {
+              await axios.post(`${API_BASE_URL}/email/welcome`, {
+                email: usuarioBeneficiario.email,
+                nombre: usuarioBeneficiario.nombre,
+                apellido: usuarioBeneficiario.apellido,
+                username: usuarioBeneficiario.email,
+                password: usuarioBeneficiario.contrasena,
+              })
+              console.log('Correo de bienvenida enviado correctamente')
+            } catch (emailError) {
+              console.error('Error al enviar correo de bienvenida:', emailError)
+              // Continuar flujo aunque falle el envío del correo
+            }
+
             if (clienteEsBeneficiario) {
               await axios.put(`${API_BASE_URL}/beneficiarios/${beneficiarioId}`, {
                 clienteId: beneficiarioId,
@@ -548,6 +563,7 @@ const VentaMatriculas = () => {
           fechaFin: matricula.fechaFin,
           beneficiarioId: beneficiarioId,
           cursoId: cursoObj._id,
+          ciclo: curso.ciclo || null,
           matriculaId: matriculaSeleccionada._id,
           numero_de_clases: Number.parseInt(curso.clases),
           valor_total: Number.parseFloat(curso.valorTotal),

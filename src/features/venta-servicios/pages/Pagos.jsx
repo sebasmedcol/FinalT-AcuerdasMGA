@@ -10,18 +10,19 @@ import * as XLSX from 'xlsx';
 import { SuccessAlert } from '../../../shared/components/SuccessAlert';
 import { useAuth } from '../../../features/auth/context/AuthContext';
 
+
 // Form fields configuration
 const getFormFields = () => [
-  { 
+  {
     id: 'ventas',  // Actualizado de 'venta' a 'ventas'
     label: 'ID de Venta *',
     type: 'text',
     required: true,
     placeholder: 'Ingrese el ID de la venta'
   },
-  { 
+  {
     id: 'fechaPago',
-    label: 'Fecha de Pago *', 
+    label: 'Fecha de Pago *',
     type: 'date',
     required: true
   },
@@ -39,28 +40,28 @@ const getFormFields = () => [
     ],
     required: true
   },
-  { 
+  {
     id: 'valor_total',
-    label: 'Valor Total *', 
+    label: 'Valor Total *',
     type: 'number',
     required: true,
     placeholder: 'Ingrese el valor total del pago'
   },
-  { 
+  {
     id: 'descripcion',
-    label: 'Descripción', 
+    label: 'Descripción',
     type: 'text',
     required: false,
     placeholder: 'Ingrese una descripción del pago (opcional)'
   },
-  { 
+  {
     id: 'numeroTransaccion',
     label: 'Número de Transacción',
     type: 'text',
     required: false,
     placeholder: 'Ingrese el número de transacción (opcional)'
   },
-  { 
+  {
     id: 'estado',
     label: 'Estado',
     type: 'select',
@@ -73,6 +74,7 @@ const getFormFields = () => [
     defaultValue: 'completado'
   }
 ];
+
 
 // Función auxiliar para obtener información del beneficiario (solo ventas.beneficiario, ya que backend unifica)
 const getBeneficiarioInfo = (payment) => {
@@ -93,18 +95,19 @@ const getBeneficiarioInfo = (payment) => {
   return beneficiario;
 };
 
+
 // Función auxiliar para obtener información del cliente (simplificada)
 const getClienteInfo = (payment) => {
   let cliente = null;
   const bene = payment.ventas?.beneficiario;
-  
+ 
   if (!bene) return null;
-  
+ 
   console.log('=== DEBUG GETCLIENTEINFO ===');
   console.log('Bene:', bene);
   console.log('ClienteId:', bene.clienteId);
   console.log('Cliente info from backend:', bene.cliente);
-  
+ 
   // Usar la información del cliente que ya viene del backend
   if (bene.cliente) {
     console.log('Usando información del cliente del backend');
@@ -127,31 +130,33 @@ const getClienteInfo = (payment) => {
       tipo_de_documento: 'No disponible'
     };
   }
-  
+ 
   console.log('Cliente final:', cliente);
   return cliente;
 };
 
+
 // Función para formatear nombre completo
 const formatearNombreCompleto = (beneficiario) => {
   if (!beneficiario) return 'No disponible';
-  
+ 
   let nombreCompleto = '';
-  
+ 
   if (beneficiario.nombre) {
     nombreCompleto = beneficiario.nombre.trim();
     if (beneficiario.apellido && beneficiario.apellido.trim() !== '') {
       nombreCompleto += ` ${beneficiario.apellido.trim()}`;
     }
   }
-  
+ 
   return nombreCompleto || 'Sin nombre';
 };
+
 
 // Función para formatear método de pago
 const formatearMetodoPago = (metodo) => {
   if (!metodo) return 'No disponible';
-  
+ 
   const metodos = {
     'transferencia_bancaria': 'Transferencia',
     'transferencia': 'Transferencia',
@@ -161,13 +166,15 @@ const formatearMetodoPago = (metodo) => {
     'nequi': 'Nequi',
     'daviplata': 'Daviplata'
   };
-  
+ 
   return metodos[metodo.toLowerCase()] || metodo;
 };
+
 
 const Pagos = () => {
   const { user } = useAuth(); // Obtener el usuario autenticado
   const [payments, setPayments] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -176,14 +183,15 @@ const Pagos = () => {
     open: false,
     message: ''
   });
-  
+ 
   // Verificar si el usuario es cliente
   const isCliente = user?.role === 'cliente';
+
 
   const handleView = (payment) => {
     console.log('=== VIEWING PAYMENT ===');
     console.log('Payment data:', JSON.stringify(payment, null, 2));
-    
+   
     // Si es un grupo, mostrar todos los pagos del beneficiario
     if (payment.es_grupo) {
       setSelectedPayment({
@@ -196,6 +204,7 @@ const Pagos = () => {
     setDetailModalOpen(true);
   };
 
+
   const handleCreate = () => {
     // Clientes no pueden crear pagos
     if (isCliente) {
@@ -205,31 +214,33 @@ const Pagos = () => {
       });
       return;
     }
-    
+   
     setIsEditing(false);
     setSelectedPayment(null);
     setFormModalOpen(true);
   };
+
 
   const handleCloseDetail = () => {
     setDetailModalOpen(false);
     setSelectedPayment(null);
   };
 
+
   // Función para agrupar pagos por beneficiario
   const agruparPagosPorBeneficiario = (pagos) => {
     const grupos = {};
-    
+   
     pagos.forEach(pago => {
       const beneficiario = getBeneficiarioInfo(pago);
       const beneficiarioId = beneficiario?.documento || pago.ventas?.beneficiario?._id || 'sin_identificar';
       const beneficiarioNombre = formatearNombreCompleto(beneficiario);
-      
+     
       if (!grupos[beneficiarioId]) {
         // Obtener información completa del beneficiario
         const beneficiarioCompleto = getBeneficiarioInfo(pago);
         const clienteCompleto = getClienteInfo(pago);
-        
+       
         grupos[beneficiarioId] = {
           _id: `grupo_${beneficiarioId}`,
           beneficiarioId: beneficiarioId,
@@ -256,25 +267,25 @@ const Pagos = () => {
           };
         }
       }
-      
+     
       // Agregar el pago al grupo
       grupos[beneficiarioId].pagos.push(pago);
       grupos[beneficiarioId].valor_total += pago.valor_total || 0;
       grupos[beneficiarioId].cantidad_pagos += 1;
-      
+     
       // Actualizar fecha del último pago
       const fechaPago = new Date(pago.fechaPago || pago.createdAt);
       if (!grupos[beneficiarioId].fecha_ultimo_pago || fechaPago > new Date(grupos[beneficiarioId].fecha_ultimo_pago)) {
         grupos[beneficiarioId].fecha_ultimo_pago = fechaPago;
       }
-      
+     
       // Método de pago más frecuente
       if (pago.metodoPago) {
         if (!grupos[beneficiarioId].metodo_pago_principal) {
           grupos[beneficiarioId].metodo_pago_principal = pago.metodoPago;
         }
       }
-      
+     
       // Estado más frecuente
       if (pago.estado) {
         if (!grupos[beneficiarioId].estado_principal) {
@@ -282,10 +293,11 @@ const Pagos = () => {
         }
       }
     });
-    
+   
     // Convertir grupos a array y ordenar por valor total descendente
     return Object.values(grupos).sort((a, b) => b.valor_total - a.valor_total);
   };
+
 
   // Columnas actualizadas para mostrar información agrupada
   const columns = [
@@ -324,8 +336,8 @@ const Pagos = () => {
         return date.toLocaleDateString('es-CO');
       }
     },
-    { 
-      id: 'metodoPago', 
+    {
+      id: 'metodoPago',
       label: 'Método',
       render: (value, row) => {
         if (row.es_grupo) {
@@ -352,18 +364,19 @@ const Pagos = () => {
     }
   ];
 
+
   // Campos de detalle actualizados para la nueva estructura
   const detailFields = [
-    { 
-      id: 'historial', 
+    {
+      id: 'historial',
       render: (value, data) => {
         console.log('=== RENDERING DETAIL ===');
         console.log('Data received:', JSON.stringify(data, null, 2));
-        
+       
         // Si es un grupo, mostrar información agrupada
         if (data.es_grupo) {
           return (
-            <Box sx={{ 
+            <Box sx={{
               width: '100%',
               display: 'flex',
               flexDirection: 'column',
@@ -373,9 +386,9 @@ const Pagos = () => {
               {/* Título */}
               <Grid container spacing={2}>
                 <Grid item xs={12}>
-                  <Typography 
-                    variant="h5" 
-                    sx={{ 
+                  <Typography
+                    variant="h5"
+                    sx={{
                       textAlign: 'center',
                       mb: 3,
                       color: '#0455a2',
@@ -386,14 +399,14 @@ const Pagos = () => {
                   </Typography>
                 </Grid>
               </Grid>
-              
+             
               {/* Información del beneficiario y cliente */}
               <Grid container spacing={2} sx={{ mb: 2 }}>
                 <Grid item xs={6}>
                   <Box sx={{ p: 1.5, backgroundColor: '#f9f9f9', borderRadius: '6px' }}>
                     <Typography variant="caption" sx={{ color: '#666', fontWeight: 600, display: 'block', mb: 0.5 }}>Beneficiario:</Typography>
                     <Typography variant="body1" sx={{ fontWeight: 600, color: '#333', mb: 1 }}>{data.beneficiarioNombre}</Typography>
-                    
+                   
                     {data.beneficiario?.telefono && (
                       <Typography variant="caption" sx={{ color: '#666', display: 'block', mb: 0.5 }}>
                         Teléfono: {data.beneficiario.telefono}
@@ -446,7 +459,7 @@ const Pagos = () => {
                   </Box>
                 </Grid>
               </Grid>
-              
+             
               {/* Resumen del grupo */}
               <Grid container spacing={2} sx={{ mb: 2 }}>
                 <Grid item xs={3}>
@@ -482,17 +495,17 @@ const Pagos = () => {
                   </Box>
                 </Grid>
               </Grid>
-              
+             
               {/* Lista de pagos individuales */}
               <Grid container spacing={2} sx={{ mb: 2 }}>
                 <Grid item xs={12}>
                   <Box sx={{ p: 2, backgroundColor: '#fafafa', borderRadius: '8px' }}>
                     <Typography variant="h6" sx={{ mb: 2, color: '#666', fontWeight: 600 }}>Detalle de Pagos:</Typography>
                     {data.pagos_detalle && data.pagos_detalle.map((pago, index) => (
-                      <Box key={pago._id || index} sx={{ 
-                        p: 1.5, 
-                        mb: 1, 
-                        border: '1px solid #e0e0e0', 
+                      <Box key={pago._id || index} sx={{
+                        p: 1.5,
+                        mb: 1,
+                        border: '1px solid #e0e0e0',
                         borderRadius: '4px',
                         backgroundColor: '#fff'
                       }}>
@@ -511,9 +524,9 @@ const Pagos = () => {
                           </Grid>
                           <Grid item xs={4}>
                             <Typography variant="caption" sx={{ color: '#666', fontWeight: 500, display: 'block', mb: 0.5 }}>Método:</Typography>
-                            <Typography variant="body2" sx={{ 
-                              fontWeight: 600, 
-                              color: '#333', 
+                            <Typography variant="body2" sx={{
+                              fontWeight: 600,
+                              color: '#333',
                               fontSize: '0.75rem',
                               wordBreak: 'break-word',
                               overflow: 'hidden',
@@ -537,15 +550,15 @@ const Pagos = () => {
             </Box>
           );
         }
-        
+       
         // ACTUALIZADO: Usar la función auxiliar corregida para pagos individuales
         const beneficiario = getBeneficiarioInfo(data);
         const cliente = getClienteInfo(data);  // Ya no necesita clientesInfo
         const beneficiarioNombre = formatearNombreCompleto(beneficiario);
-        
+       
         // Modificación en el render del detalle para incluir información del cliente
         return (
-          <Box sx={{ 
+          <Box sx={{
             width: '100%',
             display: 'flex',
             flexDirection: 'column',
@@ -555,9 +568,9 @@ const Pagos = () => {
             {/* Título */}
             <Grid container spacing={2}>
               <Grid item xs={12}>
-                <Typography 
-                  variant="h5" 
-                  sx={{ 
+                <Typography
+                  variant="h5"
+                  sx={{
                     textAlign: 'center',
                     mb: 3,
                     color: '#0455a2',
@@ -568,14 +581,14 @@ const Pagos = () => {
                 </Typography>
               </Grid>
             </Grid>
-            
+           
             {/* Información del beneficiario y cliente */}
             <Grid container spacing={2} sx={{ mb: 3 }}>
               <Grid item xs={6}>
                 <Box sx={{ p: 2, backgroundColor: '#f9f9f9', borderRadius: '8px' }}>
                   <Typography variant="subtitle2" sx={{ color: '#666', mb: 1 }}>Beneficiario:</Typography>
                   <Typography variant="body1" sx={{ fontWeight: 500 }}>{beneficiarioNombre}</Typography>
-                  
+                 
                   {beneficiario?.telefono && (
                     <Typography variant="body2" sx={{ color: '#666', mt: 1 }}>
                       Teléfono: {beneficiario.telefono}
@@ -609,7 +622,7 @@ const Pagos = () => {
                           Teléfono: {cliente.telefono}
                         </Typography>
                       )}
-                      
+                     
                       {cliente.documento && (
                         <Typography variant="body2" sx={{ color: '#666' }}>
                           Documento: {cliente.documento}
@@ -627,7 +640,7 @@ const Pagos = () => {
                 </Box>
               </Grid>
             </Grid>
-            
+           
             {/* Información básica del pago */}
             <Grid container spacing={2} sx={{ mb: 3 }}>
               <Grid item xs={4}>
@@ -653,7 +666,7 @@ const Pagos = () => {
                 </Box>
               </Grid>
             </Grid>
-            
+           
             {/* Información adicional */}
             {(data.descripcion || data.numeroTransaccion) && (
               <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -675,7 +688,7 @@ const Pagos = () => {
                 )}
               </Grid>
             )}
-            
+           
             {/* Información de la venta - ACTUALIZADO */}
             {data.ventas && (
               <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -729,11 +742,11 @@ const Pagos = () => {
                 </Grid>
               </Grid>
             )}
-            
+           
             {/* Valor total */}
             <Grid container sx={{ mt: 3 }}>
               <Grid item xs={12}>
-                <Box sx={{ 
+                <Box sx={{
                   p: 2,
                   borderTop: '1px solid #eee',
                   display: 'flex',
@@ -751,12 +764,14 @@ const Pagos = () => {
     }
   ];
 
+
   // Función para exportar Excel CORREGIDA
   const handleExportExcel = () => {
     try {
       console.log('=== EXPORTING TO EXCEL CORREGIDO ===');
-      
+     
       const workbook = XLSX.utils.book_new();
+
 
       // Preparar los datos para Excel - CORREGIDO
       const worksheetData = [
@@ -778,7 +793,7 @@ const Pagos = () => {
             // Para pagos individuales
           const beneficiario = getBeneficiarioInfo(payment);
           const beneficiarioNombre = formatearNombreCompleto(beneficiario);
-          
+         
                        return [
              beneficiarioNombre,
               1, // Cantidad de pagos para pagos individuales
@@ -793,10 +808,11 @@ const Pagos = () => {
         })
       ];
 
+
       const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Pagos Agrupados');
       XLSX.writeFile(workbook, 'pagos_agrupados.xlsx');
-      
+     
       setAlert({
         open: true,
         message: 'Archivo Excel exportado correctamente'
@@ -810,19 +826,20 @@ const Pagos = () => {
     }
   };
 
+
   const fetchPagos = async () => {
     try {
       console.log('=== FETCHING PAGOS ===');
-      
+     
       // Si el usuario es cliente, enviar su documento para filtrar en el backend
       let url = 'http://localhost:3000/api/pagos';
       if (isCliente && user?.documento) {
         url += `?documento=${user.documento}`;
       }
-      
+     
       const response = await axios.get(url);
       console.log('API Response:', response.data);
-      
+     
       if (response.data && response.data.success) {
         // Usar directamente los datos del backend que ya incluyen la información del cliente
         let pagosFormateados = response.data.data.map(pago => ({
@@ -830,7 +847,7 @@ const Pagos = () => {
           valor_total: pago.valor_total || pago.ventas?.valor_total || 0,
           valorTotal: pago.valor_total || pago.ventas?.valor_total || 0
         }));
-        
+       
         // Si no hay pagos, mostrar mensaje
         if (pagosFormateados.length === 0 && isCliente) {
           setAlert({
@@ -838,12 +855,12 @@ const Pagos = () => {
             message: 'No tienes pagos registrados'
           });
         }
-        
+       
         console.log('Pagos recibidos:', pagosFormateados);
-        
+       
         // Agrupar pagos por beneficiario
         const pagosAgrupados = agruparPagosPorBeneficiario(pagosFormateados);
-        
+       
         setPayments(pagosAgrupados);
         console.log('Payments agrupados:', pagosAgrupados);
       }
@@ -856,10 +873,16 @@ const Pagos = () => {
     }
   };
 
+
   useEffect(() => {
     console.log('=== COMPONENT MOUNTED ===');
     fetchPagos();
   }, [isCliente, user?.documento]);
+
+
+
+
+
 
 
 
@@ -871,12 +894,14 @@ const Pagos = () => {
       console.log('isEditing:', isEditing);
       console.log('formData:', JSON.stringify(formData, null, 2));
 
+
       // Validar campos requeridos
       const requiredFields = ['venta', 'fechaPago', 'metodoPago', 'valor_total'];
       const missingFields = requiredFields.filter(field => {
         const value = formData[field];
         return !value || value.toString().trim() === '';
       });
+
 
       if (missingFields.length > 0) {
         setAlert({
@@ -885,6 +910,7 @@ const Pagos = () => {
         });
         return;
       }
+
 
       // Preparar datos según el modelo del backend
       const pagoData = {
@@ -897,12 +923,15 @@ const Pagos = () => {
         numeroTransaccion: (formData.numeroTransaccion || '').trim()
       };
 
+
       console.log('Prepared payment data:', JSON.stringify(pagoData, null, 2));
+
 
       const config = {
         headers: { 'Content-Type': 'application/json' },
         timeout: 10000
       };
+
 
       if (isEditing) {
         const url = `http://localhost:3000/api/pagos/${selectedPayment._id}`;
@@ -922,20 +951,22 @@ const Pagos = () => {
         });
       }
 
+
       await fetchPagos();
       handleCloseForm();
+
 
     } catch (error) {
       console.error('=== SUBMIT ERROR ===');
       console.error('Error:', error);
-      
+     
       let errorMessage = 'Error al guardar el pago';
       if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+     
       setAlert({
         open: true,
         message: errorMessage
@@ -943,16 +974,18 @@ const Pagos = () => {
     }
   };
 
+
   const handleToggleStatus = async (paymentId) => {
     try {
       console.log('=== TOGGLING STATUS ===');
       console.log('Payment ID:', paymentId);
-      
+     
       const payment = payments.find(p => p._id === paymentId);
       if (!payment) {
         console.error('Payment not found for ID:', paymentId);
         return;
       }
+
 
       // No permitir cambiar estado de grupos directamente
       if (payment.es_grupo) {
@@ -963,22 +996,25 @@ const Pagos = () => {
         return;
       }
 
+
       // Determinar el siguiente estado
       const estadosOrden = ['pendiente', 'completado', 'fallido', 'cancelado'];
       const currentIndex = estadosOrden.indexOf(payment.estado);
       const nextIndex = (currentIndex + 1) % estadosOrden.length;
       const nuevoEstado = estadosOrden[nextIndex];
-      
+     
       console.log('Current status:', payment.estado);
       console.log('New status:', nuevoEstado);
-      
+     
       const url = `http://localhost:3000/api/pagos/${paymentId}`;
       const data = { estado: nuevoEstado };
-      
+     
       await axios.put(url, data);
+
 
       // Actualizar en el frontend y reagrupar
       await fetchPagos();
+
 
       setAlert({
         open: true,
@@ -993,18 +1029,22 @@ const Pagos = () => {
     }
   };
 
+
   const handleCloseForm = () => {
     setFormModalOpen(false);
     setSelectedPayment(null);
     setIsEditing(false);
   };
 
+
   const handleCloseAlert = () => {
     setAlert({ ...alert, open: false });
   };
 
+
   console.log('=== RENDER ===');
   console.log('Payments count:', payments.length);
+
 
   return (
     <>
@@ -1013,14 +1053,57 @@ const Pagos = () => {
         columns={columns}
         rowKey="_id" // Asegurarse de que esta prop esté presente
         onView={handleView}
-        onCreate={isCliente ? null : handleCreate}
         onExportPdf={handleExportExcel}
         title="Gestión de Pagos"
         showEditButton={false}
         showDeleteButton={false}
+        showCreateButton={false}
         showViewButton={true}
+        customSearch={(row, term) => {
+          const t = (term || '').toString().toLowerCase().trim();
+          if (!t) return true;
+          // Para grupos
+          if (row.es_grupo) {
+            const nombre = (row.beneficiarioNombre || '').toLowerCase();
+            const doc = (row.beneficiario?.documento || '').toLowerCase();
+            const tel = (row.beneficiario?.telefono || '').toLowerCase();
+            const estado = (row.estado_principal || '').toString().toLowerCase();
+            const metodo = (row.metodo_pago_principal || '').toString().toLowerCase();
+            const fecha = row.fecha_ultimo_pago ? new Date(row.fecha_ultimo_pago).toLocaleDateString('es-CO').toLowerCase() : '';
+            const total = (row.valor_total || 0).toString();
+            const cantidad = (row.cantidad_pagos || 0).toString();
+            return (
+              nombre.includes(t) ||
+              doc.includes(t) ||
+              tel.includes(t) ||
+              estado.includes(t) ||
+              metodo.includes(t) ||
+              fecha.includes(t) ||
+              total.includes(t) ||
+              cantidad.includes(t)
+            );
+          }
+          // Pagos individuales
+          const beneficiario = row.ventas?.beneficiario;
+          const beneNombre = beneficiario ? `${(beneficiario.nombre||'').trim()} ${(beneficiario.apellido||'').trim()}`.trim().toLowerCase() : '';
+          const beneDoc = (beneficiario?.numero_de_documento || beneficiario?.numeroDocumento || beneficiario?.documento || '').toLowerCase();
+          const beneTel = (beneficiario?.telefono || '').toLowerCase();
+          const metodo = (row.metodoPago || '').toString().toLowerCase();
+          const estado = (row.estado || '').toString().toLowerCase();
+          const fecha = row.fechaPago ? new Date(row.fechaPago).toLocaleDateString('es-CO').toLowerCase() : '';
+          const valor = (row.valor_total || row.ventas?.valor_total || 0).toString();
+          return (
+            beneNombre.includes(t) ||
+            beneDoc.includes(t) ||
+            beneTel.includes(t) ||
+            metodo.includes(t) ||
+            estado.includes(t) ||
+            fecha.includes(t) ||
+            valor.includes(t)
+          );
+        }}
       />
-      
+     
       <DetailModal
         title={`Detalle del Pago: ${selectedPayment?._id || 'N/A'}`}
         data={selectedPayment}
@@ -1030,6 +1113,7 @@ const Pagos = () => {
         maxWidth="md"
         fullWidth
       />
+
 
       <FormModal
         title={isEditing ? 'Editar Pago' : 'Crear Nuevo Pago'}
@@ -1041,7 +1125,7 @@ const Pagos = () => {
         maxWidth="md"
         fullWidth={true}
       />
-      
+     
       <SuccessAlert
         open={alert.open}
         message={alert.message}
@@ -1050,5 +1134,6 @@ const Pagos = () => {
     </>
   );
 };
+
 
 export default Pagos;

@@ -1,9 +1,11 @@
 const Usuario = require('../models/usuario');
 const bcrypt = require('bcryptjs');
+const emailController = require('./emailController');
 
 // GET - Obtener todos los usuarios
 exports.getUsuarios = async (req, res) => {
   try {
+  // Obtener usuarios (sin exponer contraseñas)
     const usuarios = await Usuario.find().select('-contrasena');
     res.json({ success: true, usuarios });
   } catch (error) {
@@ -33,10 +35,22 @@ exports.createUsuario = async (req, res) => {
       return res.status(400).json({ message: 'Todos los campos obligatorios deben ser proporcionados' });
     }
 
-    // Validar formato de correo
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  // Validar formato de correo: ASCII-only (no permite ñ ni letras acentuadas)
+  const emailRegex = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
     if (!emailRegex.test(req.body.correo)) {
-      return res.status(400).json({ message: 'El formato del correo electrónico no es válido' });
+      // Preparar diagnóstico de unicode (puntos de código) para depuración
+      let codePoints = [];
+      try {
+        codePoints = Array.from(req.body.correo).map(ch => ch.codePointAt(0));
+      } catch (e) {
+        codePoints = [];
+      }
+      return res.status(400).json({
+        message: 'El formato del correo electrónico no es válido',
+        receivedCorreo: req.body.correo,
+        codePoints,
+        regex: emailRegex.toString()
+      });
     }
 
     // Validar existencia por correo o documento
@@ -72,7 +86,8 @@ exports.createUsuario = async (req, res) => {
       apellido: req.body.apellido,
       tipo_de_documento: req.body.tipo_de_documento,
       documento: req.body.documento,
-      correo: req.body.correo,
+      // Guardar correo en minúsculas para normalizar búsqueda única
+      correo: req.body.correo.toLowerCase(),
       contrasena: hash,
       estado: req.body.estado !== undefined ? req.body.estado : true,
       rol: req.body.rol || 'usuario'
@@ -169,6 +184,11 @@ exports.createUsuario = async (req, res) => {
       }
     }
     
+    // Enviar correo de bienvenida
+    if (req.body.contrasena) {
+      await emailController.sendWelcomeEmail(usuario.correo, usuario.nombre, req.body.contrasena);
+    }
+
     res.status(201).json(usuarioRespuesta);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -178,11 +198,22 @@ exports.createUsuario = async (req, res) => {
 // PUT - Actualizar usuario
 exports.updateUsuario = async (req, res) => {
   try {
-    // Validar formato de correo si se proporciona
+    // Validar formato de correo si se proporciona (ASCII-only)
     if (req.body.correo) {
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  const emailRegex = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
       if (!emailRegex.test(req.body.correo)) {
-        return res.status(400).json({ message: 'El formato del correo electrónico no es válido' });
+        let codePoints = [];
+        try {
+          codePoints = Array.from(req.body.correo).map(ch => ch.codePointAt(0));
+        } catch (e) {
+          codePoints = [];
+        }
+        return res.status(400).json({
+          message: 'El formato del correo electrónico no es válido',
+          receivedCorreo: req.body.correo,
+          codePoints,
+          regex: emailRegex.toString()
+        });
       }
     }
 

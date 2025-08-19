@@ -1,5 +1,6 @@
 "use client"
 
+
 import {
   Dialog,
   DialogActions,
@@ -26,6 +27,7 @@ import { useState, useEffect } from "react"
 import { Close as CloseIcon } from "@mui/icons-material"
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material"
 
+
 export const FormModal = ({
   title,
   subtitle,
@@ -34,10 +36,14 @@ export const FormModal = ({
   open,
   onClose,
   onSubmit,
+  onClearForm,
+  disableBackdropClick = true,
+  disableEscapeKeyDown = true,
   submitButtonText = "Guardar Cambios",
 }) => {
   const [formData, setFormData] = useState({})
   const [errors, setErrors] = useState({})
+
 
   useEffect(() => {
     if (open) {
@@ -58,9 +64,11 @@ export const FormModal = ({
     }
   }, [initialData, fields, open])
 
+
   // New function to validate a single field
   const validateField = (field, value) => {
     if (!field) return null;
+
 
     // Check required fields
     if (
@@ -69,6 +77,7 @@ export const FormModal = ({
     ) {
       return `${field.label || 'Campo'} es requerido`
     }
+
 
     // Check custom validation
     if (field.validate && value !== undefined && value !== null) {
@@ -83,6 +92,7 @@ export const FormModal = ({
       }
     }
 
+
     // Check validator (for backward compatibility)
     if (field.validator && value !== undefined && value !== null) {
       try {
@@ -96,23 +106,27 @@ export const FormModal = ({
       }
     }
 
+
     return null
   }
 
+
   const handleChange = (field, value) => {
     if (!field) return;
+
 
     // First update the form data
     const updatedFormData = {
       ...formData,
       [field]: value,
     }
-    
+   
     setFormData(updatedFormData)
+
 
     // Find the field config from fields array
     const fieldConfig = fields?.find(f => f?.id === field)
-    
+   
     // If field has validateOnChange, validate it immediately
     if (fieldConfig?.validateOnChange) {
       const error = validateField(fieldConfig, value)
@@ -127,7 +141,7 @@ export const FormModal = ({
         [field]: null,
       }))
     }
-    
+   
     // Handle any custom onChange logic for the field
     if (fieldConfig?.onChange) {
       try {
@@ -145,13 +159,16 @@ export const FormModal = ({
     }
   }
 
+
   const validateForm = () => {
     const newErrors = {}
     let isValid = true
 
+
     if (!fields?.length) {
       return true
     }
+
 
     fields.forEach((field) => {
       if (field?.id) {
@@ -163,9 +180,11 @@ export const FormModal = ({
       }
     })
 
+
     setErrors(newErrors)
     return isValid
   }
+
 
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -181,6 +200,7 @@ export const FormModal = ({
       console.error('Error in form submission:', error)
     }
   }
+
 
   const renderField = (field) => {
     if (!field || !field.id || !field.type) return null;
@@ -209,6 +229,7 @@ export const FormModal = ({
             {errors[field.id] && <FormHelperText error>{errors[field.id]}</FormHelperText>}
           </Box>
         )
+
 
       case "select":
         return (
@@ -243,6 +264,7 @@ export const FormModal = ({
           </Box>
         )
 
+
       case "multiSelect":
         return (
           <Box key={field.id} sx={{ mb: 2 }}>
@@ -271,6 +293,7 @@ export const FormModal = ({
           </Box>
         )
 
+
       case "checkbox":
         return (
           <Box key={field.id} sx={{ mb: 2 }}>
@@ -297,6 +320,7 @@ export const FormModal = ({
           </Box>
         )
 
+
       case "radio":
         return (
           <Box key={field.id} sx={{ mb: 2 }}>
@@ -318,6 +342,7 @@ export const FormModal = ({
             </FormControl>
           </Box>
         )
+
 
       case "password":
         return (
@@ -348,20 +373,21 @@ export const FormModal = ({
           </Box>
         )
 
+
       case "permissionsTable":
         return (
           <Box key={field.id}>
-            <Typography sx={{ 
-                mb: 0.5, 
-                color: '#666', 
+            <Typography sx={{
+                mb: 0.5,
+                color: '#666',
                 fontSize: '0.75rem',
                 textDecoration: 'none'
               }}>
                 {field.section}
               </Typography>
-            <TableContainer 
-              component={Paper} 
-              sx={{ 
+            <TableContainer
+              component={Paper}
+              sx={{
                 mt: 0.5,
                 '& .MuiTableCell-root': {
                   padding: '1px 2px',
@@ -408,6 +434,7 @@ export const FormModal = ({
           </Box>
         )
 
+
       case "custom":
         return (
           <Box key={field.id} sx={{ mb: 2 }}>
@@ -415,6 +442,7 @@ export const FormModal = ({
             {errors[field.id] && <FormHelperText error>{errors[field.id]}</FormHelperText>}
           </Box>
         )
+
 
       default:
         return (
@@ -468,6 +496,7 @@ export const FormModal = ({
     }
   }
 
+
   // Agrupar campos por secciones si están definidas
   const groupedFields = fields?.reduce((acc, field) => {
     const section = field?.section || "default"
@@ -478,14 +507,24 @@ export const FormModal = ({
     return acc
   }, {}) || { default: [] }
 
+
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={(event, reason) => {
+        if (disableBackdropClick && reason === 'backdropClick') {
+          return
+        }
+        if (disableEscapeKeyDown && reason === 'escapeKeyDown') {
+          return
+        }
+        if (typeof onClose === 'function') {
+          onClose()
+        }
+      }}
       maxWidth="md"
       fullWidth
-      disableEscapeKeyDown={true}
-      onBackdropClick={() => {}} // Prevenir cierre al hacer clic fuera
+      disableEscapeKeyDown={disableEscapeKeyDown}
       PaperProps={{
         sx: {
           borderRadius: "8px",
@@ -514,18 +553,19 @@ export const FormModal = ({
         </IconButton>
       </Box>
 
+
       <form onSubmit={handleSubmit}>
         <DialogContent
           sx={{
             p: 1,
             '& .MuiBox-root': { mb: 0.75 },
-            '& .MuiTypography-root': { 
+            '& .MuiTypography-root': {
               fontSize: '0.75rem',
               color: '#555',
               mb: 0.25,
               fontWeight: 500
             },
-            '& .MuiFormControl-root': { 
+            '& .MuiFormControl-root': {
               mb: 0.5,
               '& .MuiInputBase-root': {
                 minHeight: '30px',
@@ -572,13 +612,14 @@ export const FormModal = ({
           </Grid>
         </DialogContent>
 
+
         <DialogActions sx={{ p: 1, bgcolor: "#f5f5f5", gap: 1 }}>
           <Button
             onClick={onClose}
             variant="outlined"
             size="small"
-            sx={{ 
-              borderRadius: "4px", 
+            sx={{
+              borderRadius: "4px",
               px: 2,
               py: 0.5,
               fontSize: '0.875rem',
@@ -587,13 +628,35 @@ export const FormModal = ({
           >
             Cancelar
           </Button>
+          {onClearForm && (
+            <Button
+              onClick={onClearForm}
+              variant="outlined"
+              size="small"
+              sx={{
+                borderRadius: "4px",
+                px: 2,
+                py: 0.5,
+                fontSize: '0.875rem',
+                minHeight: '30px',
+                color: '#f44336',
+                borderColor: '#f44336',
+                '&:hover': {
+                  borderColor: '#d32f2f',
+                  backgroundColor: 'rgba(244, 67, 54, 0.04)'
+                }
+              }}
+            >
+              Limpiar
+            </Button>
+          )}
           {initialData && initialData._id && title && title.includes('Usuario') && (
             <Button
               onClick={() => onClose('assignRoles')}
               variant="contained"
               size="small"
-              sx={{ 
-                borderRadius: "4px", 
+              sx={{
+                borderRadius: "4px",
                 px: 2,
                 py: 0.5,
                 fontSize: '0.875rem',
@@ -608,8 +671,8 @@ export const FormModal = ({
             type="submit"
             variant="contained"
             size="small"
-            sx={{ 
-              borderRadius: "4px", 
+            sx={{
+              borderRadius: "4px",
               px: 2,
               py: 0.5,
               fontSize: '0.875rem',

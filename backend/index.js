@@ -29,6 +29,7 @@ const profesorHasCursoRoutes = require('./routes/profesorHasCursoRoutes');
 const contadorRoutes = require('./routes/contadorRoutes');
 const loginRoutes = require('./routes/loginRoutes');
 const passwordResetRoutes = require('./routes/passwordResetRoutes');
+const emailRoutes = require('./routes/emailRoutes');
 
 const app = express();
 
@@ -74,6 +75,7 @@ app.use('/api/profesor_has_curso', profesorHasCursoRoutes);
 app.use('/api/contador', contadorRoutes);
 app.use('/api/login', loginRoutes);
 app.use('/api/password-reset', passwordResetRoutes);
+app.use('/api/email', emailRoutes);
 
 // Start server
 const PORT = process.env.PORT || 3000;
