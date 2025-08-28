@@ -21,10 +21,12 @@ import {
   RadioGroup,
   ListItemText,
   Paper,
+  CircularProgress,
 } from "@mui/material"
 import { useState, useEffect } from "react"
 import { Close as CloseIcon } from "@mui/icons-material"
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material"
+import { green } from "@mui/material/colors"
 
 export const FormModal = ({  // Changed back to FormModal
   title,
@@ -38,6 +40,7 @@ export const FormModal = ({  // Changed back to FormModal
 }) => {
   const [formData, setFormData] = useState({})
   const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -89,12 +92,12 @@ export const FormModal = ({  // Changed back to FormModal
       ...formData,
       [field]: value,
     }
-    
+
     setFormData(updatedFormData)
 
     // Find the field config from fields array
     const fieldConfig = fields.find(f => f.id === field)
-    
+
     // If field has validateOnChange, validate it immediately
     if (fieldConfig && fieldConfig.validateOnChange) {
       const error = validateField(fieldConfig, value)
@@ -109,7 +112,7 @@ export const FormModal = ({  // Changed back to FormModal
         [field]: null,
       }))
     }
-    
+
     // Handle any custom onChange logic for the field
     if (fieldConfig && fieldConfig.onChange) {
       fieldConfig.onChange(value, updatedFormData, (fieldId, fieldValue) => {
@@ -137,13 +140,21 @@ export const FormModal = ({  // Changed back to FormModal
     return isValid
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (loading) return
     if (validateForm()) {
-      onSubmit(formData)
+      try {
+        setLoading(true)
+        const maybePromise = onSubmit?.(formData)
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          await maybePromise
+        }
+      } finally {
+        setLoading(false)
+      }
     }
   }
-
   const renderField = (field) => {
     switch (field.type) {
       case "switch":
@@ -347,17 +358,17 @@ export const FormModal = ({  // Changed back to FormModal
       case "permissionsTable":
         return (
           <Box key={field.id}>
-            <Typography sx={{ 
-                mb: 0.5, 
-                color: '#666', 
-                fontSize: '0.75rem',
-                textDecoration: 'none'
-              }}>
-                {field.section}
-              </Typography>
-            <TableContainer 
-              component={Paper} 
-              sx={{ 
+            <Typography sx={{
+              mb: 0.5,
+              color: '#666',
+              fontSize: '0.75rem',
+              textDecoration: 'none'
+            }}>
+              {field.section}
+            </Typography>
+            <TableContainer
+              component={Paper}
+              sx={{
                 mt: 0.5,
                 border: 'none',
                 boxShadow: 'none',
@@ -398,7 +409,7 @@ export const FormModal = ({  // Changed back to FormModal
                 <TableBody>
                   {field.modules.map((module) => (
                     <TableRow key={module.id}>
-                      <TableCell sx={{ 
+                      <TableCell sx={{
                         whiteSpace: 'normal',
                         wordBreak: 'break-word'
                       }}>{module.label}</TableCell>
@@ -515,7 +526,7 @@ export const FormModal = ({  // Changed back to FormModal
           '& .MuiDialogContent-root': {
             overflowX: 'hidden',
             padding: '12px',  // Reduced padding
-            '& .MuiBox-root': { 
+            '& .MuiBox-root': {
               marginBottom: '8px'  // Reduced margin between fields
             }
           }
@@ -545,13 +556,13 @@ export const FormModal = ({  // Changed back to FormModal
           sx={{
             p: 1,
             '& .MuiBox-root': { mb: 0.75 },
-            '& .MuiTypography-root': { 
+            '& .MuiTypography-root': {
               fontSize: '0.75rem',  // Reduced from 0.875rem
               color: '#555',
               mb: 0.25,            // Reduced from 0.5
               fontWeight: 500
             },
-            '& .MuiFormControl-root': { 
+            '& .MuiFormControl-root': {
               mb: 0.5,             // Reduced from 0.75
               '& .MuiInputBase-root': {
                 minHeight: '28px',  // Slightly reduced height
@@ -597,8 +608,8 @@ export const FormModal = ({  // Changed back to FormModal
             onClick={onClose}
             variant="outlined"
             size="small"
-            sx={{ 
-              borderRadius: "4px", 
+            sx={{
+              borderRadius: "4px",
               px: 2,
               py: 0.5,
               fontSize: '0.875rem',
@@ -607,21 +618,38 @@ export const FormModal = ({  // Changed back to FormModal
           >
             Cancelar
           </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            size="small"
-            sx={{ 
-              borderRadius: "4px", 
-              px: 2,
-              py: 0.5,
-              fontSize: '0.875rem',
-              bgcolor: "#0455a2",
-              minHeight: '30px'
-            }}
-          >
-            {submitButtonText}
-          </Button>
+          <Box sx={{ m: 0.5, position: 'relative' }}>
+            <Button
+              type="submit"
+              variant="contained"
+              size="small"
+              disabled={loading}
+              sx={{
+                borderRadius: "4px",
+                px: 2,
+                py: 0.5,
+                fontSize: '0.875rem',
+                bgcolor: "#0455a2",
+                minHeight: '30px'
+              }}
+            >
+              {submitButtonText}
+            </Button>
+            {loading && (
+              <CircularProgress
+                size={24}
+                sx={{
+                  color: green[500],
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  marginTop: '-12px',
+                  marginLeft: '-12px',
+                  zIndex: 1,
+                }}
+              />
+            )}
+          </Box>
         </DialogActions>
       </form>
     </Dialog>

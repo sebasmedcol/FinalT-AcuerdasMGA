@@ -104,6 +104,7 @@ export const ClassSchedulerModal = ({ isOpen, onClose, onSubmit, editMode = fals
   const [clasesExistentes, setClasesExistentes] = useState([])
   const [aulas, setAulas] = useState([])
   const [aulaSeleccionada, setAulaSeleccionada] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const theme = useTheme()
   const { darkMode } = useContext(ThemeContext);
@@ -1431,23 +1432,45 @@ export const ClassSchedulerModal = ({ isOpen, onClose, onSubmit, editMode = fals
         >
           Cancelar
         </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={!canSubmit || superaCapacidad}
-          sx={{
-            bgcolor: "#0455a2",
-            "&:hover": {
-              bgcolor: "#034589",
-            },
-            textTransform: "none",
-            px: 3,
-            py: 1,
-            fontWeight: 600,
-          }}
-        >
-          {editMode ? "Guardar Cambios" : "Programar Clase"}
-        </Button>
+        <Box sx={{ position: 'relative', display: 'inline-flex' }}>
+          <Button
+            onClick={async () => {
+              if (isSubmitting) return;
+              setIsSubmitting(true);
+              try {
+                await handleSubmit();
+              } finally {
+                setIsSubmitting(false);
+              }
+            }}
+            variant="contained"
+            disabled={!canSubmit || superaCapacidad || isSubmitting}
+            sx={{
+              bgcolor: "#0455a2",
+              "&:hover": {
+                bgcolor: "#034589",
+              },
+              textTransform: "none",
+              px: 3,
+              py: 1,
+              fontWeight: 600,
+            }}
+          >
+            {editMode ? "Guardar Cambios" : "Programar Clase"}
+          </Button>
+          {isSubmitting && (
+            <CircularProgress
+              size={24}
+              sx={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                marginTop: '-12px',
+                marginLeft: '-12px',
+              }}
+            />
+          )}
+        </Box>
       </DialogActions>
       {/* Advertencia de capacidad */}
       {superaCapacidad && (

@@ -13,6 +13,7 @@ import {
   TextField,
   MenuItem,
   Alert,
+  CircularProgress,
 } from "@mui/material"
 
 export const ProgramacionModal = ({ open, onClose, onSubmit, initialData, profesores, aulas, estudiantes, clasesDisponibles, capacidadClases }) => {
@@ -25,6 +26,8 @@ export const ProgramacionModal = ({ open, onClose, onSubmit, initialData, profes
     dia: initialData?.dia || "",
   })
 
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
   const handleInputChange = (e) => {
     const { name, value } = e.target
     setFormData((prev) => ({
@@ -33,14 +36,20 @@ export const ProgramacionModal = ({ open, onClose, onSubmit, initialData, profes
     }))
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting) return
     if (!formData.clase || !formData.profesor || !formData.aula || !formData.estudiante || !formData.hora || !formData.dia) {
       alert("Por favor, complete todos los campos obligatorios.")
       return
     }
 
-    onSubmit(formData)
-    onClose()
+    setIsSubmitting(true)
+    try {
+      await onSubmit(formData)
+      onClose()
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -127,9 +136,23 @@ export const ProgramacionModal = ({ open, onClose, onSubmit, initialData, profes
         <Button onClick={onClose} variant="outlined" color="error">
           Cancelar
         </Button>
-        <Button onClick={handleSubmit} variant="contained" sx={{ bgcolor: "#0455a2", "&:hover": { bgcolor: "#033b7a" } }}>
-          Guardar
-        </Button>
+        <Box sx={{ position: "relative", display: "inline-flex" }}>
+          <Button onClick={handleSubmit} variant="contained" disabled={isSubmitting} sx={{ bgcolor: "#0455a2", "&:hover": { bgcolor: "#033b7a" } }}>
+            Guardar
+          </Button>
+          {isSubmitting && (
+            <CircularProgress
+              size={24}
+              sx={{
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                marginTop: "-12px",
+                marginLeft: "-12px",
+              }}
+            />
+          )}
+        </Box>
       </DialogActions>
     </Dialog>
   )

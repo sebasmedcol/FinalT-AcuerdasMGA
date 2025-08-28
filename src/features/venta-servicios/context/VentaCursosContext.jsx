@@ -33,17 +33,35 @@ export const VentaCursosProvider = ({ children }) => {
       const ventasCursos = ventasData.filter(venta => venta.tipo === 'curso');
       console.log('Ventas de cursos filtradas:', ventasCursos);
       
-      // Obtener información de los clientes para cada beneficiario
+      // Obtener información de los clientes para cada beneficiario (manejo seguro de 404/IDs inválidos)
       const ventasConClientes = await Promise.all(ventasCursos.map(async (venta) => {
-        if (venta.beneficiarioId?.clienteId) {
-          const clienteResponse = await axios.get(`http://localhost:3000/api/beneficiarios/${venta.beneficiarioId.clienteId}`);
+        try {
+          const beneficiario = venta.beneficiarioId;
+          const clienteId = beneficiario?.clienteId;
+
+          // Si no hay clienteId, retornar tal cual
+          if (!clienteId) return venta;
+
+          // Si el cliente es el mismo beneficiario, reutilizar el objeto poblado
+          if (beneficiario && String(clienteId) === String(beneficiario._id)) {
+            return { ...venta, cliente: beneficiario };
+          }
+
+          // Evitar IDs centinela como "cliente" o valores no ObjectId válidos
+          if (typeof clienteId === 'string' && clienteId.toLowerCase().includes('cliente')) {
+            return venta;
+          }
+          const isValidObjectId = /^[a-fA-F0-9]{24}$/.test(String(clienteId));
+          if (!isValidObjectId) return venta;
+
+          // Intentar cargar el cliente; si falla (404, etc.), continuar sin bloquear toda la página
+          const clienteResponse = await axios.get(`http://localhost:3000/api/beneficiarios/${clienteId}`);
           console.log('Respuesta del cliente:', clienteResponse.data);
-          return {
-            ...venta,
-            cliente: clienteResponse.data
-          };
+          return { ...venta, cliente: clienteResponse.data };
+        } catch (cliErr) {
+          console.warn('No se pudo cargar cliente para venta', venta?._id, cliErr.response?.status, cliErr.message);
+          return venta;
         }
-        return venta;
       }));
 
       console.log('Ventas con información de clientes:', ventasConClientes);

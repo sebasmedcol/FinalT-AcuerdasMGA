@@ -22,10 +22,12 @@ import {
   RadioGroup,
   ListItemText,
   Paper,
+  CircularProgress,
 } from "@mui/material"
 import { useState, useEffect } from "react"
 import { Close as CloseIcon } from "@mui/icons-material"
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material"
+import { green } from "@mui/material/colors"
 
 
 export const FormModal = ({
@@ -43,6 +45,7 @@ export const FormModal = ({
 }) => {
   const [formData, setFormData] = useState({})
   const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(false)
 
 
   useEffect(() => {
@@ -120,13 +123,13 @@ export const FormModal = ({
       ...formData,
       [field]: value,
     }
-   
+
     setFormData(updatedFormData)
 
 
     // Find the field config from fields array
     const fieldConfig = fields?.find(f => f?.id === field)
-   
+
     // If field has validateOnChange, validate it immediately
     if (fieldConfig?.validateOnChange) {
       const error = validateField(fieldConfig, value)
@@ -141,7 +144,7 @@ export const FormModal = ({
         [field]: null,
       }))
     }
-   
+
     // Handle any custom onChange logic for the field
     if (fieldConfig?.onChange) {
       try {
@@ -186,18 +189,25 @@ export const FormModal = ({
   }
 
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (loading) return
     try {
       if (validateForm()) {
+        setLoading(true)
         if (typeof onSubmit === 'function') {
-          onSubmit(formData)
+          const maybePromise = onSubmit(formData)
+          if (maybePromise && typeof maybePromise.then === 'function') {
+            await maybePromise
+          }
         } else {
           console.error('onSubmit is not a function')
         }
       }
     } catch (error) {
       console.error('Error in form submission:', error)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -366,8 +376,8 @@ export const FormModal = ({
                   maxLength: field.maxLength || undefined,
                 },
                 sx: {
-                    borderRadius: "8px",
-                  },
+                  borderRadius: "8px",
+                },
               }}
             />
           </Box>
@@ -378,13 +388,13 @@ export const FormModal = ({
         return (
           <Box key={field.id}>
             <Typography sx={{
-                mb: 0.5,
-                color: '#666',
-                fontSize: '0.75rem',
-                textDecoration: 'none'
-              }}>
-                {field.section}
-              </Typography>
+              mb: 0.5,
+              color: '#666',
+              fontSize: '0.75rem',
+              textDecoration: 'none'
+            }}>
+              {field.section}
+            </Typography>
             <TableContainer
               component={Paper}
               sx={{
@@ -667,21 +677,38 @@ export const FormModal = ({
               Asignar Roles
             </Button>
           )}
-          <Button
-            type="submit"
-            variant="contained"
-            size="small"
-            sx={{
-              borderRadius: "4px",
-              px: 2,
-              py: 0.5,
-              fontSize: '0.875rem',
-              bgcolor: "#0455a2",
-              minHeight: '30px'
-            }}
-          >
-            {submitButtonText}
-          </Button>
+          <Box sx={{ m: 0.5, position: 'relative' }}>
+            <Button
+              type="submit"
+              variant="contained"
+              size="small"
+              disabled={loading}
+              sx={{
+                borderRadius: "4px",
+                px: 2,
+                py: 0.5,
+                fontSize: '0.875rem',
+                bgcolor: "#0455a2",
+                minHeight: '30px'
+              }}
+            >
+              {submitButtonText}
+            </Button>
+            {loading && (
+              <CircularProgress
+                size={24}
+                sx={{
+                  color: green[500],
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  marginTop: '-12px',
+                  marginLeft: '-12px',
+                  zIndex: 1,
+                }}
+              />
+            )}
+          </Box>
         </DialogActions>
       </form>
     </Dialog>

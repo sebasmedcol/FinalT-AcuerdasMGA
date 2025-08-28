@@ -67,15 +67,15 @@ const Usuarios = () => {
         // Obtener todas las asignaciones del usuario
         const asignacionesUsuario = usuariosHasRolData.filter(asignacion => {
           if (!asignacion.usuarioId) return false;
-          
+
           // Manejar tanto ObjectId como objeto poblado
-          const usuarioIdEnAsignacion = typeof asignacion.usuarioId === 'string' 
-            ? asignacion.usuarioId 
+          const usuarioIdEnAsignacion = typeof asignacion.usuarioId === 'string'
+            ? asignacion.usuarioId
             : asignacion.usuarioId._id || asignacion.usuarioId.id;
-            
+
           return usuarioIdEnAsignacion === usuario._id;
         });
-        
+
         // Extraer roles de las asignaciones activas
         const rolesUsuario = asignacionesUsuario
           .filter(asignacion => {
@@ -85,15 +85,15 @@ const Usuarios = () => {
           })
           .map(asignacion => asignacion.rolId)
           .filter(rol => rol); // Solo roles válidos
-        
+
         return {
           ...usuario,
           roles: rolesUsuario
         };
       });
-      
+
       console.log('Usuarios procesados con roles activos:', usuariosConRoles);
-      
+
       setUsuarios(usuariosConRoles);
       setRoles(rolesData);
       return usuariosConRoles;
@@ -125,7 +125,7 @@ const Usuarios = () => {
     try {
       // Obtener las asignaciones actuales del usuario
       const allAssignments = await usuariosHasRolService.getAll();
-      const userAssignments = allAssignments.filter(assignment => 
+      const userAssignments = allAssignments.filter(assignment =>
         assignment.usuarioId && assignment.usuarioId._id === usuario._id
       );
 
@@ -149,7 +149,7 @@ const Usuarios = () => {
       if (rolesAsignados.length > 0) {
         usuarioConRoles.rolId = rolesAsignados[0]._id;
       }
-      
+
       // Editar información del usuario directamente
       setIsEditing(true);
       setSelectedUsuario(usuarioConRoles);
@@ -188,7 +188,7 @@ const Usuarios = () => {
     console.log('Usuario seleccionado para ver detalles:', usuario);
     // Asegurarse de que el usuario tenga la propiedad roles
     let usuarioConRoles = usuario;
-    
+
     if (!usuario.roles || !Array.isArray(usuario.roles)) {
       // Buscar el usuario en el estado actual para obtener sus roles
       const usuarioCompleto = usuarios.find(u => u._id === usuario._id);
@@ -198,7 +198,7 @@ const Usuarios = () => {
         usuarioConRoles = { ...usuario, roles: [] };
       }
     }
-    
+
     console.log('Usuario con roles:', usuarioConRoles);
     setSelectedUsuario(usuarioConRoles);
     setDetailModalOpen(true);
@@ -206,11 +206,11 @@ const Usuarios = () => {
 
   const handlePasswordChange = (value, formData, setFieldValue) => {
     setFieldValue("contrasena", value);
-    
+
     // Use setTimeout to avoid blocking input
     setTimeout(() => {
       validatePassword(value, formData?.confirmacionContrasena);
-      
+
       // Sincronizar confirmación en estado si existe
       if (formData?.confirmacionContrasena) {
         setConfirmPassword(formData.confirmacionContrasena);
@@ -220,7 +220,7 @@ const Usuarios = () => {
 
   const handleConfirmPasswordChange = (value, formData, setFieldValue) => {
     setFieldValue("confirmacionContrasena", value);
-    
+
     // Use setTimeout to avoid blocking input
     setTimeout(() => {
       setConfirmPassword(value);
@@ -303,9 +303,9 @@ const Usuarios = () => {
         return;
       }
 
-  // Validar formato de correo: permitir letras latinas con acentos y ñ
-  const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
-  if (!emailRegex.test(formData.correo)) {
+      // Validar formato de correo: permitir letras latinas con acentos y ñ
+      const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
+      if (!emailRegex.test(formData.correo)) {
         setAlert({
           open: true,
           message: 'El formato del correo electrónico no es válido',
@@ -368,7 +368,7 @@ const Usuarios = () => {
         const updatedUser = await usuariosService.update(selectedUsuario._id, userData);
 
         // Si el usuario tiene rol de profesor, actualizar datos del profesor
-        const tieneRolProfesor = selectedUsuario.roles?.some(rol => 
+        const tieneRolProfesor = selectedUsuario.roles?.some(rol =>
           (typeof rol === 'string' && rol === profesorRol?._id) ||
           (typeof rol === 'object' && rol._id === profesorRol?._id)
         );
@@ -379,7 +379,7 @@ const Usuarios = () => {
             const response = await axios.get(`http://localhost:3000/api/profesores?usuarioId=${selectedUsuario._id}`);
             const profesoresData = response.data;
             const profesorExistente = profesoresData.find(p => p.usuarioId === selectedUsuario._id);
-            
+
             if (profesorExistente && (telefono || direccion || especialidades)) {
               // Solo actualizar si se proporcionaron datos de profesor
               const profesorData = {
@@ -391,13 +391,13 @@ const Usuarios = () => {
                 correo: userData.correo,
                 estado: 'Activo'
               };
-              
+
               if (telefono) profesorData.telefono = telefono;
               if (direccion) profesorData.direccion = direccion;
               if (especialidades && Array.isArray(especialidades) && especialidades.length > 0) {
                 profesorData.especialidades = especialidades;
               }
-              
+
               await axios.put(`http://localhost:3000/api/profesores/${profesorExistente._id}`, profesorData);
               toast.success('Usuario y datos de profesor actualizados correctamente');
             } else {
@@ -417,23 +417,24 @@ const Usuarios = () => {
           message: 'Usuario actualizado correctamente',
           severity: 'success'
         });
-        
+
         // Recargar datos
         await fetchData();
       } else {
         // Crear el usuario primero
         const newUser = await usuariosService.create({
           ...userData,
-          contrasena // Solo incluimos la contraseña al crear
+          contrasena, // Solo incluimos la contraseña al crear
+          telefono: telefono || '0000000000' // valor por defecto si viene vacío
         });
-        
+
         // Mostrar alerta de éxito para la creación
         setAlert({
           open: true,
           message: 'Usuario creado correctamente',
           severity: 'success'
         });
-        
+
         if (!newUser || !newUser._id) {
           throw new Error('Error al crear el usuario: respuesta inválida del servidor');
         }
@@ -442,27 +443,27 @@ const Usuarios = () => {
         if (rolId) {
           try {
             console.log('Creando asignación de rol para:', { usuarioId: newUser._id, rolId });
-            
+
             // Verificar que el rol existe
             const rol = await rolesService.getById(rolId);
             if (!rol) {
               throw new Error(`Rol con ID ${rolId} no encontrado`);
             }
-            
+
             // Crear la asignación de rol
             const asignacionData = {
               usuarioId: String(newUser._id),
               rolId: typeof rolId === 'object' ? (rolId._id || rolId.id || String(rolId)) : String(rolId)
             };
-            
+
             console.log('Datos de asignación:', asignacionData);
-            
+
             const asignacionResult = await usuariosHasRolService.create(asignacionData);
             console.log('Resultado de asignación:', asignacionResult);
-            
+
             // Añadir el rol al nuevo usuario
             newUser.roles = rol ? [rol] : [];
-            
+
           } catch (rolError) {
             console.error('Error al asignar rol:', rolError);
             // Si falla la asignación del rol, eliminar el usuario creado
@@ -481,10 +482,10 @@ const Usuarios = () => {
         if (isProfesorRole) {
           try {
             // Asegurar que las especialidades no estén vacías
-            const especialidadesArray = especialidades && Array.isArray(especialidades) && especialidades.length > 0 
-              ? especialidades 
+            const especialidadesArray = especialidades && Array.isArray(especialidades) && especialidades.length > 0
+              ? especialidades
               : ['Piano']; // Especialidad por defecto si no se proporciona
-            
+
             const profesorData = {
               usuarioId: newUser._id,
               nombres: userData.nombre,
@@ -496,16 +497,16 @@ const Usuarios = () => {
               especialidades: especialidadesArray,
               estado: 'Activo'
             };
-            
+
             if (direccion) {
               profesorData.direccion = direccion;
             }
-            
+
             console.log('Datos del profesor a crear:', profesorData);
-            
+
             // Crear nuevo profesor
             const profesorResponse = await axios.post('http://localhost:3000/api/profesores', profesorData);
-            
+
             console.log('Profesor creado correctamente:', profesorResponse.data);
             toast.success('Usuario y profesor creados correctamente');
           } catch (profesorError) {
@@ -571,25 +572,25 @@ const Usuarios = () => {
       setCursosOptions(defaultCursos);
     }
   };
-  
+
   // Cuando se abre el formulario para editar, verificar si el usuario ya tiene rol de profesor
   useEffect(() => {
     if (isEditing && selectedUsuario && selectedUsuario.roles) {
       console.log('Usuario seleccionado para editar:', selectedUsuario);
-      
+
       // Buscar el rol de profesor
       const profesorRol = roles.find(rol => rol.nombre.toLowerCase().includes('profesor'));
-      
+
       // Verificar si el usuario tiene rol de profesor
       if (roles.length > 0) {
-        const tieneRolProfesor = selectedUsuario.roles.some(rol => 
+        const tieneRolProfesor = selectedUsuario.roles.some(rol =>
           (typeof rol === 'string' && rol === profesorRol?._id) ||
           (typeof rol === 'object' && rol._id === profesorRol?._id)
         );
-        
+
         if (tieneRolProfesor) {
           setShowProfesorFields(true);
-          
+
           // Cargar información adicional del profesor si existe
           const cargarDatosProfesor = async () => {
             try {
@@ -608,7 +609,7 @@ const Usuarios = () => {
               console.error('Error al cargar datos del profesor:', error);
             }
           };
-          
+
           cargarDatosProfesor();
         } else {
           setShowProfesorFields(false);
@@ -683,17 +684,23 @@ const Usuarios = () => {
     ]),
     // Campos adicionales para profesor
     ...(showProfesorFields ? [
-      { 
-        id: "telefono", 
-        label: "Teléfono", 
-        type: "text", 
+      {
+        id: "telefono",
+        label: "Teléfono",
+        type: "text",
         required: true,
-        validation: (value) => !value ? "El teléfono es requerido" : null
+        maxLength: 10,
+        validation: (value) => {
+          if (!value) return "El teléfono es requerido";
+          if (!/^\d{10}$/.test(value)) return "El teléfono debe tener exactamente 10 dígitos";
+          return null;
+        }
       },
-      { 
-        id: "direccion", 
-        label: "Dirección", 
-        type: "text", 
+
+      {
+        id: "direccion",
+        label: "Dirección",
+        type: "text",
         required: false
       },
       {
@@ -708,17 +715,17 @@ const Usuarios = () => {
         options: cursosOptions
       }
     ] : []),
-    { 
-      id: "nombre", 
-      label: "Nombre", 
-      type: "text", 
+    {
+      id: "nombre",
+      label: "Nombre",
+      type: "text",
       required: true,
       validation: (value) => !value ? "El nombre es requerido" : null
     },
-    { 
-      id: "apellido", 
-      label: "Apellido", 
-      type: "text", 
+    {
+      id: "apellido",
+      label: "Apellido",
+      type: "text",
       required: true,
       validation: (value) => !value ? "El apellido es requerido" : null
     },
@@ -736,10 +743,10 @@ const Usuarios = () => {
         { value: "NIT", label: "NIT" }
       ]
     },
-    { 
-      id: "documento", 
-      label: "N° Documento", 
-      type: "text", 
+    {
+      id: "documento",
+      label: "N° Documento",
+      type: "text",
       required: true,
       maxLength: 11,
       validation: (value) => {
@@ -749,38 +756,38 @@ const Usuarios = () => {
         return null;
       }
     },
-    { 
-      id: "correo", 
-      label: "Correo", 
+    {
+      id: "correo",
+      label: "Correo",
       // Usamos text en lugar de email para evitar la validación HTML5 del navegador
       // (que puede rechazar caracteres Unicode en la parte del dominio). Validamos manualmente
       // con una expresión que acepta letras Unicode (incluida la 'ñ').
-      type: "text", 
+      type: "text",
       required: true,
       validation: (value) => {
         if (!value) return "El correo es requerido";
-  // Permitir letras latinas (incluye ñ y vocales acentuadas) en local y dominio
-  const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
+        // Permitir letras latinas (incluye ñ y vocales acentuadas) en local y dominio
+        const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
         if (!emailRegex.test(value)) return "El correo no es válido";
         return null;
       }
     },
     // Mostrar campos de contraseña solo al crear nuevo usuario
     ...(!isEditing ? [
-      { 
-        id: "contrasena", 
-        label: "Contraseña", 
-        type: "password", 
+      {
+        id: "contrasena",
+        label: "Contraseña",
+        type: "password",
         required: true,
         maxLength: 15,
         validation: (value) => {
           if (!value) return "La contraseña es requerida";
           if (value.length < 8) return "La contraseña debe tener al menos 8 caracteres";
-          
+
           const hasUpperCase = /[A-Z]/.test(value);
           const hasLowerCase = /[a-z]/.test(value);
           const hasNumber = /[0-9]/.test(value);
-          
+
           if (!hasUpperCase || !hasLowerCase || !hasNumber) {
             return "La contraseña debe contener al menos una letra mayúscula, una minúscula y un número";
           }
@@ -794,34 +801,34 @@ const Usuarios = () => {
             lowercase: /[a-z]/.test(value || ''),
             number: /[0-9]/.test(value || '')
           };
-          
+
           const messages = [];
           messages.push((reqs.length ? '✓' : '•') + ' Mínimo 8 caracteres');
           messages.push((reqs.uppercase ? '✓' : '•') + ' Al menos una mayúscula');
           messages.push((reqs.lowercase ? '✓' : '•') + ' Al menos una minúscula');
           messages.push((reqs.number ? '✓' : '•') + ' Al menos un número');
-          
+
           return messages.join(' | ');
         },
         onChange: (value, formData, setFieldValue) => handlePasswordChange(value, formData, setFieldValue)
       },
-      { 
-        id: "confirmacionContrasena", 
-        label: "Confirmar Contraseña", 
-        type: "password", 
+      {
+        id: "confirmacionContrasena",
+        label: "Confirmar Contraseña",
+        type: "password",
         required: true,
         maxLength: 15,
         validation: (value, formData) => {
           if (!value) return "La confirmación de contraseña es requerida";
-          if (formData && value !== formData.contrasena) return "Las contraseñas no coinciden";
+          if (formData && value !== formData.contrasena) return "La contraseña coincide";
           return null;
         },
         validateOnChange: true,
         helperText: (value, formData) => {
           if (!value) return '';
           return value === formData?.contrasena
-            ? '✓ Las contraseñas coinciden'
-            : 'Las contraseñas no coinciden';
+            ? ''
+            : 'la contraseña';
         },
         onChange: (value, formData, setFieldValue) => handleConfirmPasswordChange(value, formData, setFieldValue)
       }
@@ -871,7 +878,7 @@ const Usuarios = () => {
       });
 
       const results = await Promise.allSettled(assignmentPromises);
-      
+
       // Verificar si hubo errores en las asignaciones
       const errors = results.filter(result => result.status === 'rejected');
       if (errors.length > 0) {
@@ -881,7 +888,7 @@ const Usuarios = () => {
 
       // Recargar todos los datos usando la función fetchData
       const usuariosConRoles = await fetchData();
-      
+
       // Actualizar el usuario seleccionado si está siendo mostrado
       if (selectedUsuario && selectedUsuario._id === userId) {
         const usuarioActualizado = usuariosConRoles.find(u => u._id === userId);
@@ -890,10 +897,10 @@ const Usuarios = () => {
 
       // Cerrar el modal de asignación de roles
       setRoleAssignmentOpen(false);
-      
+
       // Mostrar mensaje de éxito
       toast.success('Roles asignados correctamente');
-      
+
     } catch (error) {
       console.error('Error al asignar roles:', error);
       toast.error('Error al asignar roles: ' + error.message);
@@ -941,7 +948,7 @@ const Usuarios = () => {
         // Usar selectedUsuario si está disponible, sino usar la fila
         const usuario = selectedUsuario || row;
         const userRoles = usuario?.roles;
-        
+
         if (userRoles && Array.isArray(userRoles) && userRoles.length > 0) {
           return userRoles.map(rol => {
             if (typeof rol === 'object' && rol !== null) {
@@ -976,23 +983,23 @@ const Usuarios = () => {
           open: false
         });
       }, 1000); // 1 segundo
-      
+
       return () => clearTimeout(timer);
     }
   }, [alert.open, alert.message]);
 
   return (
     <div className="usuarios-container">
-      <Snackbar 
-        open={alert.open} 
-        autoHideDuration={6000} 
+      <Snackbar
+        open={alert.open}
+        autoHideDuration={6000}
         onClose={handleCloseAlert}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
         sx={{ marginTop: '60px' }}
       >
-        <Alert 
-          onClose={handleCloseAlert} 
-          severity={alert.severity} 
+        <Alert
+          onClose={handleCloseAlert}
+          severity={alert.severity}
           variant="filled"
           sx={{ width: '100%', fontSize: '1rem', padding: '10px 16px' }}
         >

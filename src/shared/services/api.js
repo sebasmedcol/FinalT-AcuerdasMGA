@@ -152,3 +152,102 @@ export const usuariosHasRolService = {
     }
   },
 };
+
+// Servicios para ventas
+export const ventasService = {
+  getAll: async (params = {}) => {
+    try {
+      const response = await api.get(API_CONFIG.ENDPOINTS.VENTAS, { params })
+      return response
+    } catch (error) {
+      console.error('Error en getAll ventas:', error)
+      throw error
+    }
+  },
+
+  getById: async (id) => {
+    try {
+      const response = await api.get(`${API_CONFIG.ENDPOINTS.VENTAS}/${id}`)
+      return response
+    } catch (error) {
+      console.error('Error en getById ventas:', error)
+      throw error
+    }
+  },
+
+  create: async (ventaData, config = {}) => {
+    try {
+      const response = await api.post(API_CONFIG.ENDPOINTS.VENTAS, ventaData, config)
+      return response
+    } catch (error) {
+      console.error('Error en create ventas:', error)
+      throw error
+    }
+  },
+
+  update: async (id, ventaData) => {
+    try {
+      const response = await api.put(`${API_CONFIG.ENDPOINTS.VENTAS}/${id}`, ventaData)
+      return response
+    } catch (error) {
+      console.error('Error en update ventas:', error)
+      throw error
+    }
+  },
+
+  delete: async (id) => {
+    try {
+      const response = await api.delete(`${API_CONFIG.ENDPOINTS.VENTAS}/${id}`)
+      return response
+    } catch (error) {
+      console.error('Error en delete ventas:', error)
+      throw error
+    }
+  },
+
+  anular: async (id, motivoAnulacion) => {
+    try {
+      const response = await api.patch(`${API_CONFIG.ENDPOINTS.VENTAS}/${id}/anular`, { motivoAnulacion })
+      return response
+    } catch (error) {
+      console.error('Error en anular ventas:', error)
+      throw error
+    }
+  },
+
+  getNextConsecutivo: async () => {
+    try {
+      const response = await api.get(`${API_CONFIG.ENDPOINTS.VENTAS}/next-consecutivo`)
+      return response
+    } catch (error) {
+      console.error('Error en getNextConsecutivo ventas:', error)
+      throw error
+    }
+  },
+}
+
+// Servicios para beneficiarios (mínimo necesarios)
+export const beneficiariosService = {
+  getAll: async (params = {}) => {
+    try {
+      const response = await api.get(API_CONFIG.ENDPOINTS.BENEFICIARIOS, { params })
+      return response
+    } catch (error) {
+      console.error('Error en getAll beneficiarios:', error)
+      throw error
+    }
+  },
+}
+
+// Servicios para cursos (mínimo necesarios)
+export const cursosService = {
+  getAll: async (params = {}) => {
+    try {
+      const response = await api.get(API_CONFIG.ENDPOINTS.CURSOS, { params })
+      return response
+    } catch (error) {
+      console.error('Error en getAll cursos:', error)
+      throw error
+    }
+  },
+}

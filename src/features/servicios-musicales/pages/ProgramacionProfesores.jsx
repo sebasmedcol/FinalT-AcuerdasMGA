@@ -7,7 +7,7 @@ import { GenericList } from "../../../shared/components/GenericList"
 import { useAuth } from "../../../features/auth/context/AuthContext"
 
 import { ScheduleModal } from "../components/ScheduleModal"
-import AlertProvider from "../../../shared/components/AlertProvider"
+import { SuccessAlert } from "../../../shared/components/SuccessAlert"
 import { ConfirmationDialog } from "../../../shared/components/ConfirmationDialog"
 import axios from "axios"
 
@@ -66,7 +66,7 @@ const ProgramacionProfesores = () => {
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false)
   const [editScheduleData, setEditScheduleData] = useState(null)
-  const [alert, setAlert] = useState({ open: false, type: 'success', message: "" })
+  const [alert, setAlert] = useState({ open: false, message: "" })
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [eventToDelete, setEventToDelete] = useState(null)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
@@ -76,27 +76,18 @@ const ProgramacionProfesores = () => {
   const [loading, setLoading] = useState(true)
   
   // Verificar si el usuario es profesor
-  const isProfesor = user?.role === 'profesor';
+  const isProfesor = user?.role?.toLowerCase() === 'profesor';
+  console.log('Usuario actual:', user); // Para debug
 
   // Cargar profesores
   useEffect(() => {
     const fetchProfesores = async () => {
       try {
         const response = await axios.get("http://localhost:3000/api/profesores")
-        const toTitleCase = (text) => {
-          if (!text || typeof text !== 'string') return ''
-          return text
-            .toLowerCase()
-            .split(' ')
-            .filter(Boolean)
-            .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-            .join(' ')
-        }
         const mapped = response.data.map((p) => ({
           id: String(p._id),
-          nombre: `${toTitleCase(p.nombres || '')} ${toTitleCase(p.apellidos || '')}`.trim(),
+          nombre: `${p.nombres} ${p.apellidos}`,
           especialidad: p.especialidades && p.especialidades.length > 0 ? p.especialidades[0] : "Sin especialidad",
-          especialidades: Array.isArray(p.especialidades) ? p.especialidades : (p.especialidades ? [p.especialidades] : []),
           color: p.color || "#0455a2",
         }))
         setProfesores(mapped)
@@ -104,7 +95,10 @@ const ProgramacionProfesores = () => {
       } catch (error) {
         console.error("Error al cargar profesores:", error)
         setProfesores([])
-        setAlert({ open: true, type: 'error', message: "Error al cargar los profesores" })
+        setAlert({
+          open: true,
+          message: "Error al cargar los profesores",
+        })
       }
     }
 
@@ -115,82 +109,52 @@ const ProgramacionProfesores = () => {
   useEffect(() => {
     const fetchProgramaciones = async () => {
       try {
-        setLoading(true)
-        const response = await axios.get("http://localhost:3000/api/programacion_de_profesores")
-        console.log("Respuesta de programaciones:", response.data)
+        setLoading(true);
+        let url = "http://localhost:3000/api/programacion_de_profesores";
+        
+        // Si el usuario es profesor, obtener primero sus datos
+        if (isProfesor) {
+          const profesorResponse = await axios.get(`http://localhost:3000/api/profesores?usuarioId=${user.id}`);
+          if (profesorResponse.data && profesorResponse.data.length > 0) {
+            const profesorId = profesorResponse.data[0]._id;
+            // Modificar la URL para obtener solo las programaciones del profesor
+            url = `http://localhost:3000/api/programacion_de_profesores/profesor/${profesorId}`;
+          }
+        }
 
-        let mapped = response.data.map((prog) => {
-          // Manejar diferentes formatos del campo profesor
-          let profesorId
+        const response = await axios.get(url);
+        console.log("Respuesta de programaciones:", response.data);
+
+        const mapped = response.data.map((prog) => {
+          let profesorId;
           if (typeof prog.profesor === "object" && prog.profesor !== null) {
-            profesorId = String(prog.profesor._id || prog.profesor.id)
+            profesorId = String(prog.profesor._id || prog.profesor.id);
           } else {
-            profesorId = String(prog.profesor)
+            profesorId = String(prog.profesor);
           }
 
           return {
             ...prog,
             profesor: profesorId,
-          }
-        })
+          };
+        });
 
-        // Si el usuario es profesor, filtrar solo sus programaciones
-        if (isProfesor) {
-          // Buscar el profesor asociado al usuario logueado
-          try {
-            const profesorResponse = await axios.get(`http://localhost:3000/api/profesores?usuarioId=${user.id}`)
-            if (profesorResponse.data && profesorResponse.data.length > 0) {
-              const profesorId = String(profesorResponse.data[0]._id)
-              mapped = mapped.filter(prog => String(prog.profesor) === profesorId)
-              console.log("Programaciones filtradas para profesor:", mapped)
-            }
-          } catch (error) {
-            console.error("Error al obtener datos del profesor:", error)
-          }
-        }
-
-        setEvents(mapped)
-        console.log("Programaciones procesadas:", mapped)
+        setEvents(mapped);
+        console.log("Programaciones procesadas:", mapped);
       } catch (error) {
-        console.error("Error al cargar programaciones:", error)
-        setEvents([])
-        setAlert({ open: true, type: 'error', message: "Error al cargar las programaciones" })
+        console.error("Error al cargar programaciones:", error);
+        setEvents([]);
+        setAlert({
+          open: true,
+          message: "Error al cargar las programaciones",
+        });
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
-    fetchProgramaciones()
-  }, [isProfesor, user?.id])
-
-  // Helpers para calcular horas min/max en formato HH:MM correctamente
-  const getMinMaxHorario = (horarios = []) => {
-    if (!Array.isArray(horarios) || horarios.length === 0) {
-      return { horaInicio: "", horaFin: "" }
-    }
-    const toMinutes = (t) => {
-      if (!t) return null
-      const [h, m] = String(t).split(":").map(Number)
-      return h * 60 + (m || 0)
-    }
-    const toHHMM = (mins) => {
-      const hh = String(Math.floor(mins / 60)).padStart(2, "0")
-      const mm = String(mins % 60).padStart(2, "0")
-      return `${hh}:${mm}`
-    }
-    let minStart = Infinity
-    let maxEnd = -Infinity
-    for (const h of horarios) {
-      const start = toMinutes(h.horaInicio)
-      const end = toMinutes(h.horaFin)
-      if (start != null && start < minStart) minStart = start
-      if (end != null && end > maxEnd) maxEnd = end
-    }
-    return {
-      horaInicio: isFinite(minStart) ? toHHMM(minStart) : "",
-      horaFin: isFinite(maxEnd) ? toHHMM(maxEnd) : "",
-    }
-  }
+    fetchProgramaciones();
+  }, [isProfesor, user?.id]);
 
   // Unir programación con datos del profesor
   const rows =
@@ -220,8 +184,16 @@ const ProgramacionProfesores = () => {
             const horariosPorDia = prog.horariosPorDia || []
             const dias = horariosPorDia.map(h => h.dia)
             
-            // Calcular rango de horarios para mostrar (conversión a minutos)
-            const { horaInicio, horaFin } = getMinMaxHorario(horariosPorDia)
+            // Calcular rango de horarios para mostrar
+            let horaInicio = ""
+            let horaFin = ""
+            if (horariosPorDia.length > 0) {
+              const horas = horariosPorDia.flatMap(h => [h.horaInicio, h.horaFin]).filter(Boolean)
+              if (horas.length > 0) {
+                horaInicio = horas.reduce((min, hora) => hora < min ? hora : min)
+                horaFin = horas.reduce((max, hora) => hora > max ? hora : max)
+              }
+            }
 
             return {
               id: prog._id,
@@ -353,7 +325,10 @@ const ProgramacionProfesores = () => {
   const handleEdit = (row) => {
     // Profesores no pueden editar programaciones
     if (isProfesor) {
-      setAlert({ open: true, type: 'info', message: "Los profesores no pueden editar programaciones" })
+      setAlert({
+        open: true,
+        message: "Los profesores no pueden editar programaciones",
+      })
       return
     }
     
@@ -371,7 +346,10 @@ const ProgramacionProfesores = () => {
   const handleCreate = () => {
     // Profesores no pueden crear programaciones
     if (isProfesor) {
-      setAlert({ open: true, type: 'info', message: "Los profesores no pueden crear programaciones" })
+      setAlert({
+        open: true,
+        message: "Los profesores no pueden crear programaciones",
+      })
       return
     }
     
@@ -399,7 +377,10 @@ const ProgramacionProfesores = () => {
   const handleDelete = (event) => {
     // Profesores no pueden eliminar programaciones
     if (isProfesor) {
-      setAlert({ open: true, type: 'info', message: "Los profesores no pueden eliminar programaciones" })
+      setAlert({
+        open: true,
+        message: "Los profesores no pueden eliminar programaciones",
+      })
       return
     }
     
@@ -410,12 +391,18 @@ const ProgramacionProfesores = () => {
   const handleCancel = (event) => {
     // Profesores no pueden cancelar programaciones
     if (isProfesor) {
-      setAlert({ open: true, type: 'info', message: "Los profesores no pueden cancelar programaciones" })
+      setAlert({
+        open: true,
+        message: "Los profesores no pueden cancelar programaciones",
+      })
       return
     }
     
     if (event.estado === "cancelado") {
-      setAlert({ open: true, type: 'info', message: "Esta programación ya está cancelada" })
+      setAlert({
+        open: true,
+        message: "Esta programación ya está cancelada",
+      })
       return
     }
 
@@ -428,33 +415,18 @@ const ProgramacionProfesores = () => {
     if (!eventToDelete) return
 
     try {
-      // Verificar si existen clases asociadas a esta programación o a este profesor
-      const clasesResponse = await axios.get("http://localhost:3000/api/programacion_de_clases")
-      const clases = Array.isArray(clasesResponse.data) ? clasesResponse.data : []
-      const tieneClasesAsociadas = clases.some((clase) => {
-        const prog = clase.programacionProfesor
-        const progId = typeof prog === "object" && prog !== null ? (prog._id || prog.id) : prog
-        if (String(progId || "") === String(eventToDelete.id)) return true
-        const profesor = typeof prog === "object" && prog !== null ? prog.profesor : null
-        const profesorId = typeof profesor === "object" && profesor !== null ? (profesor._id || profesor.id) : profesor
-        return String(profesorId || "") === String(eventToDelete.profesorId || "")
-      })
-
-      if (tieneClasesAsociadas) {
-        setAlert({
-          open: true,
-          type: 'warning',
-          message: "No se puede eliminar la programación porque existen clases asociadas. Cancele o elimine primero las clases.",
-        })
-        return
-      }
-
       await axios.delete(`http://localhost:3000/api/programacion_de_profesores/${eventToDelete.id}`)
       setEvents((prev) => prev.filter((e) => e._id !== eventToDelete.id))
-      setAlert({ open: true, type: 'success', message: "Programación eliminada correctamente" })
+      setAlert({
+        open: true,
+        message: "Programación eliminada correctamente",
+      })
     } catch (error) {
       console.error("Error al eliminar:", error)
-      setAlert({ open: true, type: 'error', message: error?.response?.data?.message || "Error al eliminar la programación" })
+      setAlert({
+        open: true,
+        message: "Error al eliminar la programación",
+      })
     } finally {
       setConfirmDialogOpen(false)
       setEventToDelete(null)
@@ -463,7 +435,10 @@ const ProgramacionProfesores = () => {
 
   const handleConfirmCancel = async () => {
     if (!eventToCancel || !cancelMotivo.trim()) {
-      setAlert({ open: true, type: 'info', message: "Por favor, ingrese un motivo para la cancelación" })
+      setAlert({
+        open: true,
+        message: "Por favor, ingrese un motivo para la cancelación",
+      })
       return
     }
 
@@ -481,48 +456,16 @@ const ProgramacionProfesores = () => {
         prev.map((e) => (e._id === eventToCancel.id ? { ...e, estado: "cancelado", motivo: cancelMotivo } : e)),
       )
 
-      // Cancelar clases asociadas a esta programación o a este profesor
-      let clasesCanceladas = 0
-      try {
-        const clasesResponse = await axios.get("http://localhost:3000/api/programacion_de_clases")
-        const clases = Array.isArray(clasesResponse.data) ? clasesResponse.data : []
-        const clasesAsociadas = clases.filter((clase) => {
-          if (clase.estado === "cancelada") return false
-          const prog = clase.programacionProfesor
-          const progId = typeof prog === "object" && prog !== null ? (prog._id || prog.id) : prog
-          if (String(progId || "") === String(eventToCancel.id)) return true
-          const profesor = typeof prog === "object" && prog !== null ? prog.profesor : null
-          const profesorId = typeof profesor === "object" && profesor !== null ? (profesor._id || profesor.id) : profesor
-          return String(profesorId || "") === String(eventToCancel.profesorId || "")
-        })
-
-        await Promise.all(
-          clasesAsociadas.map(async (clase) => {
-            try {
-              await axios.patch(`http://localhost:3000/api/programacion_de_clases/${clase._id || clase.id}/estado`, {
-                estado: "cancelada",
-                motivo: `Cancelada por anulación de programación de profesor: ${cancelMotivo.trim()}`,
-              })
-              clasesCanceladas += 1
-            } catch (e) {
-              console.error("No se pudo cancelar la clase asociada:", clase?._id || clase?.id, e)
-            }
-          })
-        )
-      } catch (e) {
-        console.error("Error al cancelar clases asociadas:", e)
-      }
-
       setAlert({
         open: true,
-        type: 'success',
-        message: clasesCanceladas > 0
-          ? `Programación cancelada correctamente. Clases canceladas: ${clasesCanceladas}`
-          : "Programación cancelada correctamente",
+        message: "Programación cancelada correctamente",
       })
     } catch (error) {
       console.error("Error al cancelar programación:", error)
-      setAlert({ open: true, type: 'error', message: error?.response?.data?.message || "Error al cancelar la programación" })
+      setAlert({
+        open: true,
+        message: "Error al cancelar la programación",
+      })
     } finally {
       setCancelDialogOpen(false)
       setEventToCancel(null)
@@ -564,73 +507,10 @@ const ProgramacionProfesores = () => {
           ),
         )
 
-        // Cascade classes updates based on estado
-        let clasesProcesadas = 0
-        if ((estado || "activo") === "cancelado") {
-          try {
-            const clasesResponse = await axios.get("http://localhost:3000/api/programacion_de_clases")
-            const clases = Array.isArray(clasesResponse.data) ? clasesResponse.data : []
-            const clasesAsociadas = clases.filter((clase) => {
-              if (clase.estado === "cancelada") return false
-              const prog = clase.programacionProfesor
-              const progId = typeof prog === "object" && prog !== null ? (prog._id || prog.id) : prog
-              if (String(progId || "") === String(editScheduleData.eventId)) return true
-              const profesor = typeof prog === "object" && prog !== null ? prog.profesor : null
-              const profesorIdMatch = typeof profesor === "object" && profesor !== null ? (profesor._id || profesor.id) : profesor
-              return String(profesorIdMatch || "") === String(profesorId || "")
-            })
-
-            await Promise.all(
-              clasesAsociadas.map(async (clase) => {
-                try {
-                  await axios.patch(`http://localhost:3000/api/programacion_de_clases/${clase._id || clase.id}/estado`, {
-                    estado: "cancelada",
-                    motivo: `Cancelada por anulación de programación de profesor: ${(motivo || '').trim()}`,
-                  })
-                  clasesProcesadas += 1
-                } catch (e) {
-                  console.error("No se pudo cancelar la clase asociada:", clase?._id || clase?.id, e)
-                }
-              })
-            )
-          } catch (e) {
-            console.error("Error al cancelar clases asociadas:", e)
-          }
-          setAlert({ open: true, type: 'success', message: clasesProcesadas > 0 ? `Programación cancelada y clases canceladas: ${clasesProcesadas}` : "Programación cancelada correctamente" })
-        } else if ((estado || "activo") === "activo") {
-          try {
-            const clasesResponse = await axios.get("http://localhost:3000/api/programacion_de_clases")
-            const clases = Array.isArray(clasesResponse.data) ? clasesResponse.data : []
-            const clasesAsociadas = clases.filter((clase) => {
-              const prog = clase.programacionProfesor
-              const progId = typeof prog === "object" && prog !== null ? (prog._id || prog.id) : prog
-              const profesor = typeof prog === "object" && prog !== null ? prog.profesor : null
-              const profesorIdMatch = typeof profesor === "object" && profesor !== null ? (profesor._id || profesor.id) : profesor
-              const coincideProg = String(progId || "") === String(editScheduleData.eventId)
-              const coincideProfesor = String(profesorIdMatch || "") === String(profesorId || "")
-              return (coincideProg || coincideProfesor) && clase.estado === "cancelada"
-            })
-
-            await Promise.all(
-              clasesAsociadas.map(async (clase) => {
-                try {
-                  await axios.patch(`http://localhost:3000/api/programacion_de_clases/${clase._id || clase.id}/estado`, {
-                    estado: "programada",
-                    motivo: "Reactivada por cambio de estado de programación del profesor",
-                  })
-                  clasesProcesadas += 1
-                } catch (e) {
-                  console.error("No se pudo reactivar la clase asociada:", clase?._id || clase?.id, e)
-                }
-              })
-            )
-          } catch (e) {
-            console.error("Error al reactivar clases asociadas:", e)
-          }
-          setAlert({ open: true, type: 'success', message: clasesProcesadas > 0 ? `Programación activada y clases reactivadas: ${clasesProcesadas}` : "Programación actualizada a activa" })
-        } else {
-          setAlert({ open: true, type: 'success', message: "Programación actualizada correctamente" })
-        }
+        setAlert({
+          open: true,
+          message: "Programación actualizada correctamente",
+        })
       } else {
         // Crear nueva programación
         const newData = {
@@ -661,7 +541,10 @@ const ProgramacionProfesores = () => {
 
         setEvents((prev) => [...prev, newEvent])
 
-        setAlert({ open: true, type: 'success', message: "Programación creada correctamente" })
+        setAlert({
+          open: true,
+          message: "Programación creada correctamente",
+        })
       }
     } catch (error) {
       console.error("=== ERROR DETALLADO ===")
@@ -674,7 +557,10 @@ const ProgramacionProfesores = () => {
 
       const errorMessage = error.response?.data?.message || error.message || "Error desconocido"
 
-      setAlert({ open: true, type: 'error', message: `Error al ${isEditing ? "actualizar" : "crear"} la programación: ${errorMessage}` })
+      setAlert({
+        open: true,
+        message: `Error al ${isEditing ? "actualizar" : "crear"} la programación: ${errorMessage}`,
+      })
     } finally {
       setScheduleModalOpen(false)
       setEditScheduleData(null)
@@ -695,51 +581,16 @@ const ProgramacionProfesores = () => {
 
       setEvents((prevEvents) => prevEvents.map((e) => (e._id === programacionId ? { ...e, estado: nuevoEstado } : e)))
 
-      // Si reactivamos la programación, reactivar también sus clases asociadas (de cancelada -> programada)
-      let clasesReactivadas = 0
-      if (nuevoEstado === "activo") {
-        try {
-          const clasesResponse = await axios.get("http://localhost:3000/api/programacion_de_clases")
-          const clases = Array.isArray(clasesResponse.data) ? clasesResponse.data : []
-          const clasesAsociadas = clases.filter((clase) => {
-            const prog = clase.programacionProfesor
-            const progId = typeof prog === "object" && prog !== null ? (prog._id || prog.id) : prog
-            const profesor = typeof prog === "object" && prog !== null ? prog.profesor : null
-            const profesorId = typeof profesor === "object" && profesor !== null ? (profesor._id || profesor.id) : profesor
-            const coincideProg = String(progId || "") === String(programacionId)
-            const coincideProfesor = String(profesorId || "") === String(programacion.profesor || "")
-            return (coincideProg || coincideProfesor) && clase.estado === "cancelada"
-          })
-
-          await Promise.all(
-            clasesAsociadas.map(async (clase) => {
-              try {
-                await axios.patch(`http://localhost:3000/api/programacion_de_clases/${clase._id || clase.id}/estado`, {
-                  estado: "programada",
-                  motivo: "Reactivada por cambio de estado de programación del profesor",
-                })
-                clasesReactivadas += 1
-              } catch (e) {
-                console.error("No se pudo reactivar la clase:", clase?._id || clase?.id, e)
-              }
-            })
-          )
-        } catch (e) {
-          console.error("Error al reactivar clases asociadas:", e)
-        }
-      }
-
       setAlert({
         open: true,
-        type: 'success',
-        message:
-          nuevoEstado === "activo"
-            ? `Estado actualizado a activo correctamente${clasesReactivadas > 0 ? `. Clases reactivadas: ${clasesReactivadas}` : ''}`
-            : "Estado actualizado a cancelado correctamente",
+        message: `Estado actualizado a ${nuevoEstado === "activo" ? "activo" : "cancelado"} correctamente`,
       })
     } catch (error) {
       console.error("Error updating status:", error)
-      setAlert({ open: true, type: 'error', message: "Error al actualizar el estado" })
+      setAlert({
+        open: true,
+        message: "Error al actualizar el estado",
+      })
     }
   }
 
@@ -1045,7 +896,7 @@ const ProgramacionProfesores = () => {
 
       {renderCancelDialog()}
 
-      <AlertProvider alert={alert} onClose={() => setAlert({ ...alert, open: false })} />
+      <SuccessAlert open={alert.open} message={alert.message} onClose={() => setAlert({ ...alert, open: false })} />
     </Box>
   )
 }

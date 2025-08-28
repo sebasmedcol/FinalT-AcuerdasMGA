@@ -110,7 +110,7 @@ const resetPassword = async (req, res) => {
       });
     }
 
-    // Buscar el usuario
+    // Verificar que el usuario exista
     const usuario = await Usuario.findById(passwordReset.userId);
     if (!usuario) {
       return res.status(404).json({
@@ -122,9 +122,12 @@ const resetPassword = async (req, res) => {
     const saltRounds = 10;
     const hashedPassword = await bcryptjs.hash(newPassword, saltRounds);
 
-    // Actualizar la contraseña del usuario
-    usuario.contrasena = hashedPassword;
-    await usuario.save();
+    // ⚡ Actualizar solo la contraseña sin validar campos requeridos
+    await Usuario.findByIdAndUpdate(
+      usuario._id,
+      { contrasena: hashedPassword },
+      { new: true }
+    );
 
     // Eliminar el token usado
     await PasswordReset.deleteOne({ _id: passwordReset._id });

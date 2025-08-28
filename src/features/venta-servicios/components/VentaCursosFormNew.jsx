@@ -18,7 +18,9 @@ import {
   Autocomplete,
   InputAdornment,
   Alert,
+  CircularProgress,
 } from "@mui/material"
+import { green } from "@mui/material/colors"
 import { useAlertVentas } from '../context/AlertVentasContext'
 import axios from 'axios';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
@@ -30,6 +32,7 @@ import { addMonths } from 'date-fns';
 const VentaCursosFormNew = ({ open, onClose, onSubmit }) => {
   const { showError, showSuccess } = useAlertVentas();
   // Estados para el formulario
+ const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     beneficiarioId: '',
     cursoId: '',
@@ -208,43 +211,37 @@ const VentaCursosFormNew = ({ open, onClose, onSubmit }) => {
 
   // Manejar envío del formulario
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     if (!validateForm()) return;
+    setIsSubmitting(true);
 
-    // Generar datos para enviar al backend
     const dataToSend = {
       ...formData,
-      numero_de_clases: parseInt(formData.numero_de_clases, 10), // int
-      ciclo: formData.ciclo ? parseInt(formData.ciclo, 10) : null, // int o null
+      numero_de_clases: parseInt(formData.numero_de_clases, 10),
+      ciclo: formData.ciclo ? parseInt(formData.ciclo, 10) : null,
       codigoVenta: nextConsecutivo ? `CU-${String(nextConsecutivo).padStart(4, '0')}` : `AUTO-${Date.now()}`,
-      consecutivo: nextConsecutivo || 1, // Usar el consecutivo del contador
+      consecutivo: nextConsecutivo || 1,
       valor_total: Number(formData.numero_de_clases) * valorPorHora,
-      fechaInicio: formData.fechaInicio ? new Date(formData.fechaInicio) : undefined, // Date JS
-      fechaFin: formData.fechaFin ? new Date(formData.fechaFin) : undefined, // Date JS
+      fechaInicio: formData.fechaInicio ? new Date(formData.fechaInicio) : undefined,
+      fechaFin: formData.fechaFin ? new Date(formData.fechaFin) : undefined,
       metodoPago: formData.metodoPago || 'Efectivo',
-      numeroTransaccion: formData.numeroTransaccion
+      numeroTransaccion: formData.numeroTransaccion,
     };
-    // Eliminar motivoAnulacion si es null o vacío
-    if (!formData.motivoAnulacion) {
-      delete dataToSend.motivoAnulacion;
-    }
-
-    console.log('Datos enviados al servidor:', dataToSend);
+    if (!formData.motivoAnulacion) delete dataToSend.motivoAnulacion;
 
     try {
       const response = await axios.post('http://localhost:3000/api/ventas', dataToSend);
-      console.log('Respuesta del servidor:', response.data);
       showSuccess('Venta creada exitosamente');
-      onSubmit(response.data);
+      if (onSubmit) onSubmit(response.data);
       onClose();
     } catch (error) {
       console.error('Error al crear la venta:', error);
-      if (error.response) {
-        console.error('Detalles del error:', error.response.data);
-      }
+      if (error.response) console.error('Detalles del error:', error.response.data);
       showError('Error al crear la venta: ' + error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
-
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>Crear Venta de Curso</DialogTitle>
@@ -404,10 +401,25 @@ const VentaCursosFormNew = ({ open, onClose, onSubmit }) => {
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancelar</Button>
-        <Button onClick={handleSubmit} variant="contained" color="primary">
+      <Box sx={{ position: "relative", display: "inline-flex" }}>
+       <Button onClick={onClose}>Cancelar</Button>
+        <Button onClick={handleSubmit} variant="contained" color="primary" disabled={isSubmitting}>
           Crear Venta
         </Button>
+        {isSubmitting && (
+          <CircularProgress
+            size={24}
+            sx={{
+              color: green[500],
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              marginTop: "-12px",
+              marginLeft: "-12px",
+            }}
+          />
+        )}
+      </Box>
       </DialogActions>
     </Dialog>
   );

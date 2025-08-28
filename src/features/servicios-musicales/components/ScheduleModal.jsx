@@ -22,6 +22,7 @@ import {
   Alert,
   Divider,
   Snackbar,
+    CircularProgress,
 } from "@mui/material"
 import { 
   Close as CloseIcon, 
@@ -42,6 +43,7 @@ export const ScheduleModal = ({
   defaultMotivo = "",
   isEditing = false,
 }) => {
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState({
     profesorId: "",
     estado: "activo",
@@ -618,37 +620,46 @@ export const ScheduleModal = ({
       </DialogContent>
 
       <DialogActions sx={{ p: 2, bgcolor: "#f9f9f9", justifyContent: "flex-end", gap: 1 }}>
-        <Button
-          onClick={handleClose}
-          variant="outlined"
-          sx={{
-            borderRadius: "8px",
-            textTransform: "none",
-            fontWeight: 500,
-            px: 3,
-            borderColor: "rgba(0, 0, 0, 0.12)",
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disableElevation
-          disabled={!isFormValid}
-          sx={{
-            backgroundColor: "#0455a2",
-            borderRadius: "8px",
-            textTransform: "none",
-            fontWeight: 500,
-            px: 3,
-            "&:hover": {
-              backgroundColor: "#033b70",
-            },
-          }}
-        >
-          {isEditing ? "Guardar Cambios" : "Agregar Programación"}
-        </Button>
+        <Box sx={{ position: "relative", display: "inline-flex" }}>
+          <Button
+            onClick={async () => {
+              if (isSubmitting) return;
+              setIsSubmitting(true);
+              try {
+                await handleSubmit();
+              } finally {
+                setIsSubmitting(false);
+              }
+            }}
+            variant="contained"
+            disableElevation
+            disabled={!isFormValid || isSubmitting}
+            sx={{
+              backgroundColor: "#0455a2",
+              borderRadius: "8px",
+              textTransform: "none",
+              fontWeight: 500,
+              px: 3,
+              "&:hover": {
+                backgroundColor: "#033b70",
+              },
+            }}
+          >
+            {isEditing ? "Guardar Cambios" : "Agregar Programación"}
+          </Button>
+          {isSubmitting && (
+          <CircularProgress
+            size={24}
+            sx={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              marginTop: "-12px",
+              marginLeft: "-12px",
+            }}
+          />
+          )}
+        </Box>
       </DialogActions>
       {/* Snackbar para acciones del modal */}
       <Snackbar

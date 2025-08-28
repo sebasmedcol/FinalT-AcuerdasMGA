@@ -13,11 +13,9 @@ import { useState, useEffect } from 'react';
   import { ScheduleModal } from '../components/ScheduleModal';
   import Autocomplete from '@mui/material/Autocomplete';
 
-
   const Profesores = () => {
     // State para especialidades desde la API
     const [especialidades, setEspecialidades] = useState([]);
-
 
     // State declarations
     const [professors, setProfessors] = useState([]);
@@ -38,8 +36,6 @@ import { useState, useEffect } from 'react';
     const [filteredProfessors, setFilteredProfessors] = useState([]);
 
 
-
-
     // Define columns with unique keys
     const columns = [
       { id: 'nombres', label: 'Nombres' },
@@ -48,19 +44,18 @@ import { useState, useEffect } from 'react';
       { id: 'identificacion', label: 'Número de Identificación' },
       { id: 'telefono', label: 'Teléfono' },
       { id: 'correo', label: 'Correo' },
-      {
-        id: 'estado',
+      { 
+        id: 'estado', 
         label: 'Estado',
         render: (value, row) => (
-          <StatusButton
+          <StatusButton 
             key={`status-${row._id}`}
-            active={value === 'Activo'}
+            active={value === 'Activo'} 
             onClick={() => handleToggleStatus(row._id)}
           />
         )
       }
     ];
-
 
     // Detail fields configuration - SIN CAMBO DE PROGRAMACIÓN
     const detailFields = [
@@ -71,17 +66,17 @@ import { useState, useEffect } from 'react';
       { id: 'telefono', label: 'Teléfono' },
       { id: 'direccion', label: 'Dirección' },
       { id: 'correo', label: 'Correo Electrónico' },
-           {
-       id: 'especialidades',
+           { 
+       id: 'especialidades', 
        label: 'Especialidades',
        render: (value) => (
          <Box>
            {value && Array.isArray(value) && value.length > 0 ? (
              value.map((esp, idx) => (
-               <Chip
+               <Chip 
                  key={`detail-especialidad-${idx}`}
-                 label={esp ? esp.toString() : 'Sin nombre'}
-                 sx={{ m: 0.5 }}
+                 label={esp ? esp.toString() : 'Sin nombre'} 
+                 sx={{ m: 0.5 }} 
                  size="small"
                  color="primary"
                  variant="outlined"
@@ -96,28 +91,27 @@ import { useState, useEffect } from 'react';
       { id: 'estado', label: 'Estado', render: (value) => <StatusButton active={value === 'Activo'} /> }
     ];
 
-
       // Fetch especialidades from cursos API
   const fetchEspecialidades = async () => {
     try {
       console.log('Fetching especialidades from cursos...');
       const response = await axios.get('http://localhost:3000/api/cursos');
       console.log('Cursos fetched:', response.data);
-     
+      
       // Validar que response.data sea un array
       if (!Array.isArray(response.data)) {
         console.error('Response data is not an array:', response.data);
         setEspecialidades([]);
         return;
       }
-     
+      
       // Extraer nombres únicos de los cursos (solo cursos activos)
       const especialidadesUnicas = [...new Set(
         response.data
           .filter(curso => curso && curso.estado === true && curso.nombre) // Validar que curso existe y tiene nombre
           .map(curso => curso.nombre.toString()) // Asegurar que sea string
       )].sort(); // Ordenar alfabéticamente
-     
+      
       console.log('Especialidades únicas:', especialidadesUnicas);
       setEspecialidades(especialidadesUnicas);
     } catch (error) {
@@ -130,7 +124,6 @@ import { useState, useEffect } from 'react';
       });
     }
   };
-
 
       // Fetch professors from API with better error handling
   const fetchProfessors = async () => {
@@ -151,19 +144,16 @@ import { useState, useEffect } from 'react';
     }
   };
 
-
       // Load professors and especialidades on component mount
   useEffect(() => {
     fetchProfessors();
     fetchEspecialidades();
   }, []);
 
-
   // Debug effect to monitor professors state changes
   useEffect(() => {
     console.log('Professors state changed:', professors.length, 'professors');
   }, [professors]);
-
 
   // Effect to filter professors based on search term
   useEffect(() => {
@@ -184,7 +174,6 @@ import { useState, useEffect } from 'react';
     }
   }, [professors, searchTerm]);
 
-
     const handleCreate = () => {
       setIsEditing(false);
       setSelectedProfessor(null);
@@ -193,42 +182,37 @@ import { useState, useEffect } from 'react';
       setFormModalOpen(true);
     };
 
-
     const handleEdit = (professor) => {
       setIsEditing(true);
-     
+      
       // Preparar datos para edición
       const professorForEdit = {
           ...professor,
           // Asegurar que especialidades sea array
-          especialidades: Array.isArray(professor.especialidades)
-              ? professor.especialidades
+          especialidades: Array.isArray(professor.especialidades) 
+              ? professor.especialidades 
               : (professor.especialidades ? [professor.especialidades] : []),
           // Convertir estado a boolean para el switch
           estado: professor.estado === 'Activo'
       };
-     
+      
       setSelectedProfessor(professorForEdit);
       setTempProgramacion(professor.programacion || []);
       setFormModalOpen(true);
     };
-
 
     const handleView = (professor) => {
       setSelectedProfessor(professor);
       setDetailModalOpen(true);
     };
 
-
     const handleDelete = (professor) => {
       setProfessorToDelete(professor);
       setConfirmDialogOpen(true);
     };
 
-
     const handleConfirmDelete = async () => {
       if (!professorToDelete) return;
-
 
       try {
         await axios.delete(`http://localhost:3000/api/profesores/${professorToDelete._id}`);
@@ -239,7 +223,7 @@ import { useState, useEffect } from 'react';
         });
       } catch (error) {
         console.error('Error deleting professor:', error);
-       
+        
         // Manejar el error específico cuando el profesor está asociado a programaciones
         if (error.response?.status === 400) {
           setAlert({
@@ -259,7 +243,6 @@ import { useState, useEffect } from 'react';
       }
     };
 
-
     const handleSubmit = async (formData) => {
       try {
         console.log('=== DEBUG HANDLESUBMIT ===');
@@ -267,7 +250,6 @@ import { useState, useEffect } from 'react';
         console.log('formData:', formData);
         console.log('tempProgramacion:', tempProgramacion);
         console.log('========================');
-
 
         // Validar campos requeridos según el esquema
         const requiredFields = ['nombres', 'apellidos', 'tipoDocumento', 'identificacion', 'telefono', 'correo', 'especialidades'];
@@ -278,7 +260,6 @@ import { useState, useEffect } from 'react';
           return !formData[field] || formData[field].toString().trim() === '';
         });
 
-
         if (missingFields.length > 0) {
           setAlert({
             open: true,
@@ -286,7 +267,6 @@ import { useState, useEffect } from 'react';
           });
           return;
         }
-
 
         // Validar restricciones específicas del esquema
         const nombreRegex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s.\'-]+$/;
@@ -305,7 +285,6 @@ import { useState, useEffect } from 'react';
           return;
         }
 
-
         const identificacionRegex = /^[0-9A-Za-z\-]+$/;
         if (!identificacionRegex.test(formData.identificacion)) {
           setAlert({
@@ -314,7 +293,6 @@ import { useState, useEffect } from 'react';
           });
           return;
         }
-
 
         const telefonoRegex = /^[0-9+\-\s().ext]+$/;
         if (!telefonoRegex.test(formData.telefono)) {
@@ -325,7 +303,6 @@ import { useState, useEffect } from 'react';
           return;
         }
 
-
                  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
          if (!emailRegex.test(formData.correo)) {
            setAlert({
@@ -334,7 +311,6 @@ import { useState, useEffect } from 'react';
            });
            return;
          }
-
 
                    // Validar que el correo no esté duplicado
           const emailExistsError = validateEmailExists(formData.correo);
@@ -346,7 +322,6 @@ import { useState, useEffect } from 'react';
             return;
           }
 
-
         if (!Array.isArray(formData.especialidades) || formData.especialidades.length === 0) {
           setAlert({
             open: true,
@@ -354,7 +329,6 @@ import { useState, useEffect } from 'react';
           });
           return;
         }
-
 
         // Preparar datos del profesor según el modelo
         const professorData = {
@@ -365,36 +339,31 @@ import { useState, useEffect } from 'react';
           telefono: formData.telefono.trim(),
           correo: formData.correo.trim().toLowerCase(),
           estado: formData.estado ? 'Activo' : 'Inactivo',
-          especialidades: Array.isArray(formData.especialidades)
-            ? formData.especialidades
+          especialidades: Array.isArray(formData.especialidades) 
+            ? formData.especialidades 
             : [formData.especialidades]
         };
-
 
         // Agregar contraseña solo si existe (modo creación)
         if (formData.password && formData.password.trim()) {
           professorData.contrasena = formData.password.trim();
         }
 
-
         // Agregar dirección solo si se proporciona (es opcional según el modelo)
         if (formData.direccion && formData.direccion.trim()) {
           professorData.direccion = formData.direccion.trim();
         };
-
 
         // Agregar programación si existe
         if (tempProgramacion?.length > 0) {
           professorData.programacion = tempProgramacion;
         };
 
-
         // Realizar petición HTTP
         const config = {
           headers: { 'Content-Type': 'application/json' },
           timeout: 30000  // Aumentar a 30 segundos
         };
-
 
                if (isEditing) {
          await axios.put(
@@ -412,26 +381,11 @@ import { useState, useEffect } from 'react';
            professorData,
            config
          );
-         // Enviar correo de bienvenida al profesor recién creado
-         try {
-           await axios.post('http://localhost:3000/api/email/welcome', {
-             email: professorData.correo,
-             nombre: professorData.nombres,
-             apellido: professorData.apellidos,
-             username: professorData.correo,
-             password: professorData.contrasena
-           });
-           console.log('Correo de bienvenida enviado correctamente');
-         } catch (emailError) {
-           console.error('Error al enviar correo de bienvenida:', emailError);
-           // Continuar flujo aunque falle el envío del correo
-         }
          setAlert({
            open: true,
-           message: 'Profesor creado correctamente. Se ha enviado un correo de bienvenida.'
+           message: 'Profesor creado correctamente'
          });
        }
-
 
        // Recargar lista y cerrar modal
        console.log('Recargando lista de profesores...');
@@ -443,14 +397,13 @@ import { useState, useEffect } from 'react';
          handleCloseForm();
        }, 100);
 
-
       } catch (error) {
         console.error('Error saving professor:', error);
         console.error('Error response:', error.response?.data);
-       
+        
         // Manejo mejorado de errores
         let errorMessage = 'Error al guardar el profesor';
-       
+        
         if (error.response?.data) {
           const errorData = error.response.data;
           if (errorData.details) {
@@ -465,7 +418,7 @@ import { useState, useEffect } from 'react';
         } else if (error.message) {
           errorMessage = error.message;
         }
-       
+        
         setAlert({
           open: true,
           message: errorMessage
@@ -473,26 +426,22 @@ import { useState, useEffect } from 'react';
       }
     };
 
-
     const handleToggleStatus = async (professorId) => {
       try {
         const professor = professors.find(p => p._id === professorId);
         if (!professor) return;
 
-
         const nuevoEstado = professor.estado === 'Activo' ? 'Inactivo' : 'Activo';
-       
+        
         // Actualizar en la API usando el endpoint PATCH para cambiar estado
-        await axios.patch(`http://localhost:3000/api/profesores/${professorId}/estado`, {
-          estado: nuevoEstado
+        await axios.patch(`http://localhost:3000/api/profesores/${professorId}/estado`, { 
+          estado: nuevoEstado 
         });
 
-
         // Luego actualizar en el frontend
-        setProfessors(prevProfessors => prevProfessors.map(p =>
+        setProfessors(prevProfessors => prevProfessors.map(p => 
           p._id === professorId ? { ...p, estado: nuevoEstado } : p
         ));
-
 
         setAlert({
           open: true,
@@ -508,12 +457,10 @@ import { useState, useEffect } from 'react';
       }
     };
 
-
     const handleCloseDetail = () => {
       setDetailModalOpen(false);
       setSelectedProfessor(null);
     };
-
 
     const handleCloseForm = () => {
       setFormModalOpen(false);
@@ -523,23 +470,19 @@ import { useState, useEffect } from 'react';
       setFormData({});
     };
 
-
     const handleOpenScheduleModal = (data) => {
       setFormData(data);
       setScheduleModalOpen(true);
     };
 
-
     const handleCloseScheduleModal = () => {
       setScheduleModalOpen(false);
     };
-
 
     const handleAddSchedule = (schedule) => {
       setTempProgramacion(prev => [...prev, schedule]);
       setScheduleModalOpen(false);
     };
-
 
     const handleCloseAlert = () => {
       setAlert({
@@ -548,29 +491,26 @@ import { useState, useEffect } from 'react';
       });
     };
 
-
          const handleSearch = (event) => {
        setSearchTerm(event.target.value);
      };
 
-
            // Función para validar si el correo ya existe (síncrona)
       const validateEmailExists = (email) => {
         if (!email || !email.trim()) return null;
-       
+        
         // Buscar si existe un profesor con el mismo correo
-        const existingProfessor = professors.find(prof =>
-          prof.correo?.toLowerCase() === email.toLowerCase() &&
+        const existingProfessor = professors.find(prof => 
+          prof.correo?.toLowerCase() === email.toLowerCase() && 
           prof._id !== selectedProfessor?._id // Excluir el profesor actual en modo edición
         );
-       
+        
         if (existingProfessor) {
           return `El correo ${email} ya está siendo usado por ${existingProfessor.nombres} ${existingProfessor.apellidos}`;
         }
-       
+        
         return null;
       };
-
 
      // Funciones de validación en tiempo real
      const validateTelefono = (value) => {
@@ -582,13 +522,11 @@ import { useState, useEffect } from 'react';
        return null;
      };
 
-
     const validatePassword = (value) => {
       if (!value) return 'La contraseña es requerida';
       if (value.length > 20) return 'La contraseña no puede exceder 20 caracteres';
       return null;
     };
-
 
     const validateConfirmPassword = (value, password) => {
       if (!value) return 'Debe confirmar la contraseña';
@@ -596,12 +534,11 @@ import { useState, useEffect } from 'react';
       return null;
     };
 
-
     const handleExportPdf = () => {
       import('jspdf').then(({ jsPDF }) => {
         const doc = new jsPDF();
         doc.text('Lista de Profesores', 10, 10);
-       
+        
         // Add table headers
         doc.setFontSize(12);
         doc.text('Nombres', 10, 20);
@@ -609,7 +546,7 @@ import { useState, useEffect } from 'react';
         doc.text('N° ID', 90, 20);
         doc.text('Teléfono', 130, 20);
         doc.text('Especialidad', 170, 20);
-       
+        
         // Add table rows
         let yPosition = 30;
         professors.forEach((prof) => {
@@ -618,19 +555,18 @@ import { useState, useEffect } from 'react';
           doc.text(prof.identificacion || '', 90, yPosition);
           doc.text(prof.telefono || '', 130, yPosition);
           // Manejar especialidades como array
-          const especialidadesText = Array.isArray(prof.especialidades)
-            ? prof.especialidades.join(', ')
+          const especialidadesText = Array.isArray(prof.especialidades) 
+            ? prof.especialidades.join(', ') 
             : (prof.especialidades || '');
           doc.text(especialidadesText, 170, yPosition);
           yPosition += 10;
         });
-       
+        
         doc.save('profesores.pdf');
       }).catch(error => {
         console.error('Error generating PDF:', error);
       });
     };
-
 
     // Form fields configuration
     const getFormFields = () => {
@@ -642,15 +578,15 @@ import { useState, useEffect } from 'react';
           defaultValue: 'Profesor',
           disabled: true
         },
-        {
+        { 
           id: 'nombres',
-          label: 'Nombres',
+          label: 'Nombres', 
           type: 'text',
           required: true
         },
-        {
+        { 
           id: 'apellidos',
-          label: 'Apellidos',
+          label: 'Apellidos', 
           type: 'text',
           required: true
         },
@@ -667,17 +603,17 @@ import { useState, useEffect } from 'react';
             { value: 'RC', label: 'Registro Civil' }
           ]
         },
-        {
+        { 
           id: 'identificacion',
-          label: 'Número de Identificación *',
+          label: 'Número de Identificación *', 
           type: 'text',
           required: true,
           maxLength: 10,
           helperText: 'Máximo 10 caracteres'
         },
-        {
-          id: 'telefono',
-          label: 'Teléfono *',
+        { 
+          id: 'telefono', 
+          label: 'Teléfono *', 
           type: 'text',
           required: true,
           maxLength: 10,
@@ -685,13 +621,13 @@ import { useState, useEffect } from 'react';
           validateOnChange: true,
           validate: (value) => validateTelefono(value)
         },
-        {
-          id: 'direccion',
-          label: 'Dirección',
+        { 
+          id: 'direccion', 
+          label: 'Dirección', 
           type: 'text',
           required: false
         },
-                 {
+                 { 
            id: 'correo',
            label: 'Correo Electrónico *',
            type: 'email',
@@ -705,8 +641,8 @@ import { useState, useEffect } from 'react';
              }
              
              // Validar si ya existe (síncrono)
-             const existingProfessor = professors.find(prof =>
-               prof.correo?.toLowerCase() === value.toLowerCase() &&
+             const existingProfessor = professors.find(prof => 
+               prof.correo?.toLowerCase() === value.toLowerCase() && 
                prof._id !== selectedProfessor?._id
              );
              
@@ -717,7 +653,7 @@ import { useState, useEffect } from 'react';
              return null;
            }
          },
-                     {
+                     { 
          id: 'especialidades',
          label: 'Especialidades *',
          type: 'multiSelect',
@@ -728,7 +664,7 @@ import { useState, useEffect } from 'react';
          required: true,
          helperText: 'Seleccione una o más especialidades'
        },
-        {
+        { 
           id: 'estado',
           label: 'Estado',
           type: 'switch',
@@ -736,7 +672,6 @@ import { useState, useEffect } from 'react';
           helperText: 'Activo permite al profesor iniciar sesión'
         }
       ];
-
 
       // Agregar campo de programación
       baseFields.push({
@@ -750,10 +685,10 @@ import { useState, useEffect } from 'react';
             </Box>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>
               {tempProgramacion.map((prog, idx) => (
-                <Chip
+                <Chip 
                   key={`form-schedule-${idx}`}
                   size="small"
-                  label={`${prog.dia}: ${prog.horaInicio} - ${prog.horaFin}`}
+                  label={`${prog.dia}: ${prog.horaInicio} - ${prog.horaFin}`} 
                   onDelete={() => {
                     const newProgramacion = [...tempProgramacion];
                     newProgramacion.splice(idx, 1);
@@ -764,9 +699,9 @@ import { useState, useEffect } from 'react';
                 />
               ))}
             </Box>
-            <Button
-              variant="outlined"
-              fullWidth
+            <Button 
+              variant="outlined" 
+              fullWidth 
               onClick={() => handleOpenScheduleModal(formValues)}
               color="primary"
             >
@@ -775,7 +710,6 @@ import { useState, useEffect } from 'react';
           </Box>
         )
       });
-
 
       // Agregar campos de contraseña solo en modo creación
       if (!isEditing) {
@@ -802,10 +736,10 @@ import { useState, useEffect } from 'react';
           }
         );
       }
-   
+    
       return baseFields;
     };
-   
+    
     return (
       <>
         <GenericList
@@ -821,7 +755,7 @@ import { useState, useEffect } from 'react';
           onSearch={handleSearch}
           showSearch={true}
         />
-       
+        
         <DetailModal
           title={`Detalle del Profesor ${selectedProfessor?.nombres} ${selectedProfessor?.apellidos}`}
           data={selectedProfessor}
@@ -829,7 +763,6 @@ import { useState, useEffect } from 'react';
           open={detailModalOpen}
           onClose={handleCloseDetail}
         />
-
 
         <FormModal
           title={isEditing ? 'Editar Profesor' : 'Crear Nuevo Profesor'}
@@ -843,25 +776,23 @@ import { useState, useEffect } from 'react';
           maxWidth="md"
           fullWidth={true}
           contentProps={{
-            sx: {
+            sx: { 
               maxHeight: '80vh',
               overflowY: 'auto'
             }
           }}
         />
 
-
         <ScheduleModal
           open={scheduleModalOpen}
           onClose={handleCloseScheduleModal}
           onSubmit={handleAddSchedule}
         />
-       
+        
               <ConfirmationDialog
           open={confirmDialogOpen}
           title="Confirmar Eliminación"
-          content={`¿Está seguro que desea eliminar al profesor ${professorToDelete?.nombres} ${professorToDelete?.apellidos}?
-
+          content={`¿Está seguro que desea eliminar al profesor ${professorToDelete?.nombres} ${professorToDelete?.apellidos}? 
 
   Esta acción no se puede deshacer. Si el profesor está asociado a programaciones de clases, no se podrá eliminar.`}
           onConfirm={handleConfirmDelete}
@@ -869,7 +800,7 @@ import { useState, useEffect } from 'react';
           confirmButtonColor="#f44336"
           confirmButtonText="Eliminar"
         />
-       
+        
         <SuccessAlert
           open={alert.open}
           message={alert.message}
@@ -878,6 +809,5 @@ import { useState, useEffect } from 'react';
       </>
     );
   };
-
 
   export default Profesores;

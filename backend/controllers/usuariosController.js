@@ -5,7 +5,6 @@ const emailController = require('./emailController');
 // GET - Obtener todos los usuarios
 exports.getUsuarios = async (req, res) => {
   try {
-  // Obtener usuarios (sin exponer contraseñas)
     const usuarios = await Usuario.find().select('-contrasena');
     res.json({ success: true, usuarios });
   } catch (error) {
@@ -30,15 +29,19 @@ exports.getUsuarioById = async (req, res) => {
 // POST - Crear nuevo usuario
 exports.createUsuario = async (req, res) => {
   try {
+    console.log('Body recibido en /api/usuarios:', req.body);
+    console.log('Longitud documento:', req.body.documento?.length || 0);
+
     // Validar campos requeridos
     if (!req.body.nombre || !req.body.apellido || !req.body.correo || !req.body.tipo_de_documento || !req.body.documento) {
+      console.warn('Error: Faltan campos obligatorios');
       return res.status(400).json({ message: 'Todos los campos obligatorios deben ser proporcionados' });
     }
 
-  // Validar formato de correo: ASCII-only (no permite ñ ni letras acentuadas)
-  const emailRegex = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
+    // Validar formato de correo
+    const emailRegex = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
     if (!emailRegex.test(req.body.correo)) {
-      // Preparar diagnóstico de unicode (puntos de código) para depuración
+      console.warn('Error: Formato de correo no válido:', req.body.correo);
       let codePoints = [];
       try {
         codePoints = Array.from(req.body.correo).map(ch => ch.codePointAt(0));
@@ -54,11 +57,14 @@ exports.createUsuario = async (req, res) => {
     }
 
     // Validar existencia por correo o documento
-    const usuarioExistente = await Usuario.findOne({ $or: [
-      { correo: req.body.correo.toLowerCase() },
-      { documento: req.body.documento }
-    ] });
+    const usuarioExistente = await Usuario.findOne({
+      $or: [
+        { correo: req.body.correo.toLowerCase() },
+        { documento: req.body.documento }
+      ]
+    });
     if (usuarioExistente) {
+      console.warn('Error: Usuario ya existe con correo o documento');
       return res.status(400).json({ message: 'Ya existe un usuario con este correo o documento' });
     }
 
@@ -72,23 +78,26 @@ exports.createUsuario = async (req, res) => {
     // Validar tipo de documento
     const tiposDocumentoValidos = ['TI', 'CC', 'CE', 'PP', 'NIT'];
     if (!tiposDocumentoValidos.includes(req.body.tipo_de_documento)) {
+      console.warn('Error: Tipo de documento no válido:', req.body.tipo_de_documento);
       return res.status(400).json({ message: 'Tipo de documento no válido' });
     }
 
     // Validar formato de documento
     const documentoRegex = /^[0-9]{6,15}$/;
     if (!documentoRegex.test(req.body.documento)) {
+      console.warn('Error: Formato de documento no válido:', req.body.documento);
       return res.status(400).json({ message: 'El documento debe contener solo números, entre 6 y 15 dígitos' });
     }
 
+    // Crear nuevo usuario
     const usuario = new Usuario({
       nombre: req.body.nombre,
       apellido: req.body.apellido,
       tipo_de_documento: req.body.tipo_de_documento,
       documento: req.body.documento,
-      // Guardar correo en minúsculas para normalizar búsqueda única
       correo: req.body.correo.toLowerCase(),
       contrasena: hash,
+      telefono: req.body.telefono,
       estado: req.body.estado !== undefined ? req.body.estado : true,
       rol: req.body.rol || 'usuario'
     });
@@ -97,93 +106,67 @@ exports.createUsuario = async (req, res) => {
     const usuarioRespuesta = nuevoUsuario.toObject();
     delete usuarioRespuesta.contrasena;
 
-    // Verificar si el usuario tiene rol de profesor para crear entrada en la colección de profesores
+    // Si es profesor, crear el registro asociado y relación de roles
     if (req.body.rol === 'profesor' || req.body.esProfesor) {
+      const mongoose = require('mongoose');
+      const session = await mongoose.startSession();
+      await session.startTransaction();
       try {
-        const mongoose = require('mongoose');
-        const session = await mongoose.startSession();
-        await session.startTransaction();
+        const Profesor = require('../models/profesor');
+        const profesorExistente = await Profesor.findOne({
+          $or: [
+            { correo: req.body.correo },
+            { identificacion: req.body.documento }
+          ]
+        }).session(session);
 
-        try {
-          // Importar el modelo de Profesor
-          const Profesor = require('../models/profesor');
-          
-          // Verificar si ya existe un profesor con este correo o identificación
-          const profesorExistente = await Profesor.findOne({ 
-            $or: [
-              { correo: req.body.correo },
-              { identificacion: req.body.documento }
-            ]
-          }).session(session);
-          
-          if (!profesorExistente) {
-            // Crear datos del profesor
-            const profesorData = {
-              usuarioId: nuevoUsuario._id,
-              nombres: req.body.nombre,
-              apellidos: req.body.apellido,
-              tipoDocumento: req.body.tipo_de_documento,
-              identificacion: req.body.documento,
-              correo: req.body.correo,
-              estado: 'Activo'
-            };
-            
-            // Agregar campos opcionales si están presentes
-            if (req.body.telefono) profesorData.telefono = req.body.telefono;
-            if (req.body.direccion) profesorData.direccion = req.body.direccion;
-            if (req.body.especialidades) profesorData.especialidades = req.body.especialidades;
-            
-            // Si no hay especialidades, agregar una por defecto
-            if (!profesorData.especialidades || !Array.isArray(profesorData.especialidades) || profesorData.especialidades.length === 0) {
-              profesorData.especialidades = ['General'];
-            }
-            
-            // Validar y asignar teléfono
-            profesorData.telefono = req.body.telefono || '0000000000';
-            
-            // Validar y asignar dirección
-            if (req.body.direccion) {
-              profesorData.direccion = req.body.direccion;
-            }
-            
-            // Crear el profesor usando la sesión de transacción
-            const nuevoProfesor = new Profesor(profesorData);
-            await nuevoProfesor.save({ session });
-            
-            // Crear la relación usuario-rol usando la sesión de transacción
-            const UsuarioHasRol = require('../models/UsuarioHasRol');
-            const Rol = require('../models/rol');
-            
-            const rolProfesor = await Rol.findOne({ nombre: 'Profesor' }).session(session);
-            if (!rolProfesor) {
-              throw new Error('No se encontró el rol de profesor');
-            }
-            
-            const nuevaRelacion = new UsuarioHasRol({
-              usuarioId: nuevoUsuario._id,
-              rolId: rolProfesor._id
-            });
-            await nuevaRelacion.save({ session });
-            
-            await session.commitTransaction();
-            console.log('Profesor y relación usuario-rol creados exitosamente');
+        if (!profesorExistente) {
+          const profesorData = {
+            usuarioId: nuevoUsuario._id,
+            nombres: req.body.nombre,
+            apellidos: req.body.apellido,
+            tipoDocumento: req.body.tipo_de_documento,
+            identificacion: req.body.documento,
+            correo: req.body.correo,
+            estado: 'Activo',
+            telefono: req.body.telefono || '0000000000',
+            direccion: req.body.direccion || undefined,
+            especialidades: Array.isArray(req.body.especialidades) && req.body.especialidades.length > 0
+              ? req.body.especialidades
+              : ['General']
+          };
+
+          const nuevoProfesor = new Profesor(profesorData);
+          await nuevoProfesor.save({ session });
+
+          const UsuarioHasRol = require('../models/UsuarioHasRol');
+          const Rol = require('../models/rol');
+          const rolProfesor = await Rol.findOne({ nombre: 'Profesor' }).session(session);
+          if (!rolProfesor) {
+            throw new Error('No se encontró el rol de profesor');
           }
-        } catch (error) {
-          await session.abortTransaction();
-          throw error;
-        } finally {
-          session.endSession();
+
+          const nuevaRelacion = new UsuarioHasRol({
+            usuarioId: nuevoUsuario._id,
+            rolId: rolProfesor._id
+          });
+          await nuevaRelacion.save({ session });
+
+          await session.commitTransaction();
+          console.log('Profesor y relación usuario-rol creados exitosamente');
         }
-      } catch (profesorError) {
-        console.error('Error al crear profesor:', profesorError);
-        // Ahora sí devolvemos el error para que el cliente sepa que algo falló
-        return res.status(500).json({ 
+      } catch (error) {
+        await session.abortTransaction();
+        console.error('Error al crear profesor:', error);
+        return res.status(500).json({
           message: 'Error al crear el profesor',
-          error: profesorError.message 
+          error: error.message
         });
+      } finally {
+        session.endSession();
       }
     }
-    
+
     // Enviar correo de bienvenida
     if (req.body.contrasena) {
       await emailController.sendWelcomeEmail(usuario.correo, usuario.nombre, req.body.contrasena);
@@ -191,7 +174,11 @@ exports.createUsuario = async (req, res) => {
 
     res.status(201).json(usuarioRespuesta);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error('Error detallado al crear usuario:', error);
+    res.status(400).json({
+      message: error.message,
+      stack: error.stack
+    });
   }
 };
 

@@ -12,12 +12,15 @@ import {
   IconButton,
   Grid,
   DialogContent,
+  CircularProgress,
 } from "@mui/material"
 import { Close as CloseIcon } from "@mui/icons-material"
+import { green } from "@mui/material/colors"
 
 export function CreateModal({ open, onClose, onConfirm, fields, title = "Crear Nuevo" }) {
   const [formData, setFormData] = useState({})
   const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -70,9 +73,18 @@ export function CreateModal({ open, onClose, onConfirm, fields, title = "Crear N
     return isValid
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (loading) return
     if (validateForm()) {
-      onConfirm(formData)
+      try {
+        setLoading(true)
+        const maybePromise = onConfirm?.(formData)
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          await maybePromise
+        }
+      } finally {
+        setLoading(false)
+      }
     }
   }
 
@@ -168,23 +180,41 @@ export function CreateModal({ open, onClose, onConfirm, fields, title = "Crear N
         >
           Cancelar
         </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disableElevation
-          sx={{
-            backgroundColor: "#0455a2",
-            borderRadius: "8px",
-            textTransform: "none",
-            fontWeight: 500,
-            px: 3,
-            "&:hover": {
-              backgroundColor: "#033b70",
-            },
-          }}
-        >
-          Guardar
-        </Button>
+        <Box sx={{ position: 'relative' }}>
+          <Button
+            onClick={handleSubmit}
+            variant="contained"
+            disableElevation
+            disabled={loading}
+            sx={{
+              backgroundColor: "#0455a2",
+              borderRadius: "8px",
+              textTransform: "none",
+              fontWeight: 500,
+              px: 3,
+              "&:hover": {
+                backgroundColor: "#033b70",
+              },
+              minHeight: '36px'
+            }}
+          >
+            Guardar
+          </Button>
+          {loading && (
+            <CircularProgress
+              size={24}
+              sx={{
+                color: green[500],
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                marginTop: '-12px',
+                marginLeft: '-12px',
+                zIndex: 1,
+              }}
+            />
+          )}
+        </Box>
       </DialogActions>
     </Dialog>
   )

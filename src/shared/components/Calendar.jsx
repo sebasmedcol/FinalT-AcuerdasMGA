@@ -110,7 +110,7 @@ const Calendar = ({ events, onEventClick, onDayClick }) => {
                       onDayClick(day.toDate());
                     }}
                   >
-                    +{dayEvents.length - 5} más
+                    {dayEvents.length - 5} más
                   </Box>
                 )}
               </Box>

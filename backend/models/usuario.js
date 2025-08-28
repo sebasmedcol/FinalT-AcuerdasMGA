@@ -17,8 +17,6 @@ const usuarioSchema = new mongoose.Schema({
     unique: true,
     lowercase: true,
     trim: true,
-  // Permitir letras Unicode (incluida la 'ñ') usando property escapes y bandera 'u'
-    // Regex ASCII-only: no permite ñ ni letras acentuadas
     match: [/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/, 'Debe ser un correo electrónico válido (solo ASCII)']
   },
   contrasena: {
@@ -45,6 +43,11 @@ const usuarioSchema = new mongoose.Schema({
     type: String,
     required: true,
     match: [/^[0-9]{6,15}$/, 'Debe contener solo números, entre 6 y 15 dígitos']
+  },
+  telefono: {
+    type: String,
+    required: true,
+    match: [/^[0-9]{10}$/, 'El teléfono debe contener exactamente 10 dígitos numéricos']
   }
 }, {
   timestamps: true,

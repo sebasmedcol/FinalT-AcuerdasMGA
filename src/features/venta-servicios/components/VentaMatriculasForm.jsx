@@ -28,7 +28,9 @@ import {
   Avatar,
   Divider,
   Autocomplete,
+  CircularProgress,
 } from "@mui/material"
+import { green } from "@mui/material/colors"
 import {
   Person as PersonIcon,
   School as SchoolIcon,
@@ -60,7 +62,7 @@ export const VentaMatriculasForm = ({
   const [alertMessage, setAlertMessage] = useState({ show: false, message: "", severity: "info" })
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [selectedBeneficiario, setSelectedBeneficiario] = useState(null)
-  const [isFormSubmitting, setIsFormSubmitting] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
 
   // Definir los pasos del formulario - Matrícula siempre primero
@@ -910,28 +912,27 @@ export const VentaMatriculasForm = ({
 
 
   // Manejar envío del formulario
-  const handleSubmit = () => {
-    if (isFormSubmitting) {
-      console.log("Formulario ya está siendo enviado, ignorando...")
-      return
-    }
-    
-    const formSubmitId = Math.random().toString(36).substr(2, 9); // ID único para este submit del formulario
-    console.log(`=== INICIANDO VALIDACIÓN DEL FORMULARIO [${formSubmitId}] ===`)
-    console.log("Timestamp:", new Date().toISOString())
-    console.log("ClienteData:", clienteData)
-    console.log("BeneficiarioData:", beneficiarioData)
-    console.log("MatriculaData:", matriculaData)
-    console.log("PagoData:", pagoData)
-    console.log("ShowCreateForm:", showCreateForm)
-    console.log("IsEditing:", isEditing)
-    
-    setIsFormSubmitting(true)
-    console.log(`[${formSubmitId}] isFormSubmitting set to:`, true)
+const handleSubmit = () => {
+  if (isSubmitting) {
+    console.log("Formulario ya está siendo enviado, ignorando...")
+    return
+  }
+  
+  const formSubmitId = Math.random().toString(36).substr(2, 9); // ID único para este submit del formulario
+  console.log(`=== INICIANDO VALIDACIÓN DEL FORMULARIO [${formSubmitId}] ===`)
+  console.log("Timestamp:", new Date().toISOString())
+  console.log("ClienteData:", clienteData)
+  console.log("BeneficiarioData:", beneficiarioData)
+  console.log("MatriculaData:", matriculaData)
+  console.log("PagoData:", pagoData)
+  console.log("ShowCreateForm:", showCreateForm)
+  console.log("IsEditing:", isEditing)
+  
+  setIsSubmitting(true)
+  console.log(`[${formSubmitId}] isSubmitting set to:`, true)
 
-
-    try {
-      // Validar datos básicos de matrícula
+  try {
+    // Validar datos básicos de matrícula
     if (!matriculaData.fechaInicio || !matriculaData.fechaFin || !matriculaData.matriculaId) {
       setAlertMessage({
         show: true,
@@ -940,7 +941,6 @@ export const VentaMatriculasForm = ({
       })
       return
     }
-
 
     // Validar datos de pago
     if (!pagoData.fechaPago || !pagoData.metodoPago) {
@@ -951,7 +951,6 @@ export const VentaMatriculasForm = ({
       })
       return
     }
-
 
     // Si estamos en modo creación (showCreateForm = true)
     if (showCreateForm) {
@@ -965,7 +964,6 @@ export const VentaMatriculasForm = ({
         })
         return
       }
-
 
       // Validaciones estrictas cliente
       const cDoc = toDigits10(clienteData.numeroDocumento)
@@ -983,7 +981,6 @@ export const VentaMatriculasForm = ({
         return
       }
 
-
       // Validar datos del beneficiario
       if (
         !beneficiarioData.nombre ||
@@ -999,7 +996,6 @@ export const VentaMatriculasForm = ({
         })
         return
       }
-
 
       // Validaciones estrictas beneficiario
       const bDoc = toDigits10(beneficiarioData.numeroDocumento)
@@ -1017,7 +1013,6 @@ export const VentaMatriculasForm = ({
         return
       }
 
-
       // Validar correo y contraseña SOLO si no estamos editando
       if (!isEditing) {
         if (!beneficiarioData.correo || !isValidEmail(beneficiarioData.correo)) {
@@ -1029,7 +1024,6 @@ export const VentaMatriculasForm = ({
           return
         }
 
-
         const checks = passwordChecks(beneficiarioData.password)
         if (!beneficiarioData.password || !checks.length || !checks.upper || !checks.lower || !checks.number) {
           setAlertMessage({
@@ -1039,7 +1033,6 @@ export const VentaMatriculasForm = ({
           })
           return
         }
-
 
         if (beneficiarioData.password !== beneficiarioData.confirmPassword) {
           setAlertMessage({
@@ -1062,8 +1055,7 @@ export const VentaMatriculasForm = ({
       }
     }
 
-
-    // Validar que el beneficiario no tenga una matrícula vigente antes de crear (o actualizar)
+    // Validar que el beneficiario no tenga una matrícula vigente
     const beneficiarioIdParaValidar = (selectedBeneficiario?._id || beneficiarioData.id || "").toString()
     if (beneficiarioIdParaValidar) {
       if (hasActiveMatricula(beneficiarioIdParaValidar)) {
@@ -1076,13 +1068,9 @@ export const VentaMatriculasForm = ({
       }
     }
 
-
     console.log(`[${formSubmitId}] === VALIDACIÓN EXITOSA - PROCEDIENDO CON EL ENVÍO ===`)
-    console.log(`[${formSubmitId}] Timestamp antes de llamar onSubmit:`, new Date().toISOString())
 
-
-    // Resto del código de handleSubmit permanece igual...
-    // Usuario para beneficiario - usar campos correctos
+    // Usuario para beneficiario
     const usuarioBeneficiario = {
       nombre: beneficiarioData.nombre,
       apellido: beneficiarioData.apellido,
@@ -1091,7 +1079,6 @@ export const VentaMatriculasForm = ({
       documento: beneficiarioData.numeroDocumento,
       estado: true,
     }
-
 
     // Beneficiario
     const beneficiario = {
@@ -1105,12 +1092,10 @@ export const VentaMatriculasForm = ({
       fechaNacimiento: beneficiarioData.fechaNacimiento,
       correo: beneficiarioData.correo,
       estado: true,
-      // LÓGICA DEL clienteId según la regla original
-      clienteId: clienteEsBeneficiario ? null : "cliente", // Se actualizará después con el ID real
+      clienteId: clienteEsBeneficiario ? null : "cliente",
     }
 
-
-    // Cliente (si es diferente del beneficiario)
+    // Cliente
     const cliente = clienteEsBeneficiario
       ? null
       : {
@@ -1123,9 +1108,8 @@ export const VentaMatriculasForm = ({
           direccion: clienteData.direccion,
           fechaNacimiento: clienteData.fechaNacimiento,
           estado: true,
-          clienteId: "cliente", // AGREGAR ESTA LÍNEA
+          clienteId: "cliente",
         }
-
 
     // Datos de matrícula
     const matricula = {
@@ -1144,8 +1128,7 @@ export const VentaMatriculasForm = ({
       estado: matriculaData.estado,
     }
 
-
-    // Datos del curso (opcional y solo si no estamos editando)
+    // Curso (opcional)
     const curso =
       !isEditing && cursoData.curso
         ? {
@@ -1157,8 +1140,7 @@ export const VentaMatriculasForm = ({
           }
         : null
 
-
-    // Datos del pago
+    // Pago
     const pago = {
       fechaPago: pagoData.fechaPago,
       metodoPago: pagoData.metodoPago,
@@ -1166,17 +1148,7 @@ export const VentaMatriculasForm = ({
       numeroTransaccion: pagoData.numeroTransaccion,
     }
 
-
-    console.log("=== DATOS FINALES A ENVIAR ===")
-    console.log("Matricula:", matricula)
-    console.log("Beneficiario:", beneficiario)
-    console.log("Cliente:", cliente)
-    console.log("Pago:", pago)
-    console.log("==============================")
-
-
-    // Envía todo al padre (agregar pago al objeto)
-    console.log(`[${formSubmitId}] Llamando a onSubmit del padre...`)
+    // Enviar todo al padre
     onSubmit({
       matricula,
       beneficiario,
@@ -1184,18 +1156,18 @@ export const VentaMatriculasForm = ({
       cliente,
       clienteEsBeneficiario,
       curso,
-      pago, // Agregar esta línea
+      pago,
       isEditing,
     })
-      console.log(`[${formSubmitId}] onSubmit del padre llamado exitosamente`)
-    } catch (error) {
-      console.error(`[${formSubmitId}] Error en validación del formulario:`, error)
-    } finally {
-      setIsFormSubmitting(false)
-      console.log(`[${formSubmitId}] isFormSubmitting reset to:`, false)
-    }
+    console.log(`[${formSubmitId}] onSubmit del padre llamado exitosamente`)
+  } catch (error) {
+    console.error(`[${formSubmitId}] Error en validación del formulario:`, error)
+  } finally {
+    // ✅ CORREGIDO: ahora usa setIsSubmitting
+    setIsSubmitting(false)
+    console.log(`[${formSubmitId}] isSubmitting reset to:`, false)
   }
-
+}
 
   const renderStepContent = () => {
     const slideClass = transition === "slideLeft" ? "slide-left" : "slide-right"
@@ -2278,19 +2250,35 @@ export const VentaMatriculasForm = ({
               Anterior
             </Button>
           )}
-          <Button
-            onClick={activeStep === steps.length - 1 ? handleSubmit : handleNext}
-            variant="contained"
-            sx={{
-              textTransform: "none",
-              bgcolor: "#0455a2",
-              "&:hover": {
-                bgcolor: "#033b70",
-              },
-            }}
-          >
-            {activeStep === steps.length - 1 ? "Guardar" : "Siguiente"}
-          </Button>
+          <Box sx={{ position: "relative", display: "inline-flex" }}>
+            <Button
+              onClick={activeStep === steps.length - 1 ? handleSubmit : handleNext}
+              variant="contained"
+              disabled={isSubmitting}
+              sx={{
+                textTransform: "none",
+                bgcolor: "#0455a2",
+                "&:hover": {
+                  bgcolor: "#033b70",
+                },
+              }}
+            >
+              {activeStep === steps.length - 1 ? "Guardar" : "Siguiente"}
+            </Button>
+            {activeStep === steps.length - 1 && isSubmitting && (
+              <CircularProgress
+                size={24}
+                sx={{
+                  color: green[500],
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  marginTop: "-12px",
+                  marginLeft: "-12px",
+                }}
+              />
+            )}
+          </Box>
         </Box>
       </DialogActions>
 

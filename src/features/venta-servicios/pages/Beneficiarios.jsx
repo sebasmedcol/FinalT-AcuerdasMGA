@@ -24,22 +24,22 @@ const buscarClientes = async () => {
     // Obtener beneficiarios
     const beneficiariosResponse = await apiClient.get('/api/beneficiarios');
     const beneficiarios = beneficiariosResponse.data;
-    
+
     // Obtener usuarios_has_rol para obtener correos
     const usuariosHasRolResponse = await apiClient.get('/api/usuarios_has_rol');
     const usuariosHasRol = usuariosHasRolResponse.data;
-    
+
     // Filtrar beneficiarios que son clientes (clienteId === _id O clienteId === 'cliente')
     const clientesFiltrados = beneficiarios.filter(beneficiario =>
       beneficiario.clienteId === beneficiario._id || beneficiario.clienteId === 'cliente'
     );
-    
+
     // Mapear los datos incluyendo el correo desde usuario_has_rol
     const clientesFormateados = clientesFiltrados.map(cliente => {
       // Buscar el usuario_has_rol correspondiente
       const usuarioHasRol = usuariosHasRol.find(u => u._id === cliente.usuario_has_rolId);
       const correo = usuarioHasRol?.usuarioId?.correo || '';
-      
+
       return {
         _id: cliente._id,
         id: cliente._id,
@@ -56,7 +56,7 @@ const buscarClientes = async () => {
         estado: cliente.estado !== undefined ? cliente.estado : true
       };
     });
-    
+
     return clientesFormateados;
   } catch (error) {
     console.error('Error al buscar clientes:', error);
@@ -100,7 +100,7 @@ const Beneficiarios = () => {
   useEffect(() => {
     fetchBeneficiarios();
   }, []);
-  
+
   // Cargar clientes cuando se abre el modal de crear beneficiario
   useEffect(() => {
     if (createBeneficiarioModalOpen) {
@@ -118,7 +118,7 @@ const Beneficiarios = () => {
           setClientesLoading(false);
         }
       };
-      
+
       loadClientes();
     }
   }, [createBeneficiarioModalOpen]);
@@ -126,8 +126,8 @@ const Beneficiarios = () => {
   // Filtrar clientes cuando cambia el término de búsqueda
   useEffect(() => {
     if (clienteSearchTerm && clienteSearchTerm.trim() !== '') {
-      const filtrados = clientes.filter(cliente => 
-        cliente.nombre.toLowerCase().includes(clienteSearchTerm.toLowerCase()) || 
+      const filtrados = clientes.filter(cliente =>
+        cliente.nombre.toLowerCase().includes(clienteSearchTerm.toLowerCase()) ||
         cliente.apellido.toLowerCase().includes(clienteSearchTerm.toLowerCase()) ||
         cliente.numero_de_documento.includes(clienteSearchTerm) ||
         cliente.numeroDocumento?.includes(clienteSearchTerm)
@@ -141,16 +141,16 @@ const Beneficiarios = () => {
   const fetchBeneficiarios = async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
       console.log('Intentando obtener beneficiarios desde:', `${API_BASE_URL}/api/beneficiarios`);
-      
+
       // Obtener beneficiarios
       const beneficiariosResponse = await apiClient.get('/api/beneficiarios');
       console.log('Respuesta beneficiarios:', beneficiariosResponse.data);
-      
+
       const beneficiarios = beneficiariosResponse.data;
-      
+
       // Intentar obtener usuarios_has_rol (opcional)
       let usuariosHasRol = [];
       try {
@@ -166,15 +166,15 @@ const Beneficiarios = () => {
       // 1. Si clienteId === _id, NO es un beneficiario (es un cliente)
       // 2. Si clienteId === 'cliente', NO es un beneficiario (es un cliente)
       // 3. Si clienteId es diferente a _id y diferente a 'cliente', ES un beneficiario
-      let beneficiariosFiltrados = beneficiarios.filter(beneficiario => 
+      let beneficiariosFiltrados = beneficiarios.filter(beneficiario =>
         beneficiario.clienteId !== beneficiario._id &&
         beneficiario.clienteId !== 'cliente' || beneficiario.clienteId === beneficiario._id
       );
-      
+
       // Si el usuario es cliente, filtrar solo sus beneficiarios
       if (user && user.role === 'cliente') {
         console.log('Filtrando beneficiarios para cliente:', user.id);
-        beneficiariosFiltrados = beneficiariosFiltrados.filter(beneficiario => 
+        beneficiariosFiltrados = beneficiariosFiltrados.filter(beneficiario =>
           beneficiario.clienteId === user.id || beneficiario.clienteId === user.documento
         );
         console.log('Beneficiarios filtrados para cliente:', beneficiariosFiltrados.length);
@@ -205,12 +205,12 @@ const Beneficiarios = () => {
       });
 
       setBeneficiarios(beneficiariosFormateados);
-      
+
     } catch (error) {
       console.error('Error al obtener los beneficiarios:', error);
-      
+
       let errorMessage = 'Error desconocido';
-      
+
       if (error.code === 'ECONNREFUSED') {
         errorMessage = 'No se puede conectar al servidor. Verifica que esté corriendo en el puerto correcto.';
       } else if (error.response) {
@@ -223,14 +223,14 @@ const Beneficiarios = () => {
       } else {
         errorMessage = error.message;
       }
-      
+
       setError(errorMessage);
-      
+
       // Datos de prueba en caso de error (solo en desarrollo)
-      const isDevelopment = window.location.hostname === 'localhost' || 
-                           window.location.hostname === '127.0.0.1' ||
-                           window.location.hostname === '';
-                           
+      const isDevelopment = window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname === '';
+
       if (isDevelopment) {
         console.log('Cargando datos de prueba...');
         setBeneficiarios([
@@ -266,17 +266,31 @@ const Beneficiarios = () => {
         setLoading(true);
         await axios.delete(`http://localhost:3000/api/beneficiarios/${beneficiario.id}`);
         await fetchBeneficiarios(); // Recargar la lista de beneficiarios
+
+        // Mostrar mensaje de éxito
+        setAlertMessage(`Beneficiario "${beneficiario.nombre} ${beneficiario.apellido}" eliminado exitosamente.`);
+        setAlertSeverity('success');
+        setAlertOpen(true);
+
       } catch (error) {
         console.error('Error al eliminar el beneficiario:', error);
-        
+
+        let errorMessage = 'Error al eliminar el beneficiario';
+
         // Mostrar mensaje de error específico si el beneficiario está asociado a ventas
         if (error.response && error.response.status === 400) {
-          // Asegurarse de que se muestra el mensaje correcto
-          const errorMessage = 'No se puede eliminar el beneficiario porque está asociado a una venta de curso o matrícula';
-          alert(errorMessage);
+          errorMessage = 'No se puede eliminar el beneficiario porque está asociado a una venta de curso o matrícula';
+        } else if (error.response?.data?.message) {
+          errorMessage = error.response.data.message;
         } else {
-          alert('Error al eliminar el beneficiario. Inténtalo de nuevo.');
+          errorMessage = 'Error al eliminar el beneficiario. Inténtalo de nuevo.';
         }
+
+        // Mostrar alerta de error en lugar de alert()
+        setAlertMessage(errorMessage);
+        setAlertSeverity('error');
+        setAlertOpen(true);
+
       } finally {
         setLoading(false);
       }
@@ -298,7 +312,7 @@ const Beneficiarios = () => {
     setSelectedBeneficiario(null);
     setIsEditing(false);
   };
-  
+
   // Funciones para el modal de creación de beneficiario
   const handleOpenCreateBeneficiarioModal = () => {
     // Resetear formData al abrir el modal
@@ -318,7 +332,7 @@ const Beneficiarios = () => {
     setPasswordError('');
     setCreateBeneficiarioModalOpen(true);
   };
-  
+
   const handleCloseCreateBeneficiarioModal = () => {
     setCreateBeneficiarioModalOpen(false);
     setClienteSearchTerm('');
@@ -338,7 +352,7 @@ const Beneficiarios = () => {
     setConfirmPassword('');
     setPasswordError('');
   };
-  
+
   // Función para manejar la búsqueda de clientes
   const handleClienteSearch = (event) => {
     setClienteSearchTerm(event.target.value);
@@ -346,7 +360,7 @@ const Beneficiarios = () => {
 
   const handleFormChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    
+
     // Si se selecciona un cliente, auto-llenar la dirección
     if (field === 'clienteId') {
       const clienteSeleccionado = clientes.find(cliente => cliente._id === value);
@@ -361,27 +375,27 @@ const Beneficiarios = () => {
       setPasswordError('La contraseña es requerida');
       return false;
     }
-    
+
     if (formData.contrasena.length < 8) {
       setPasswordError('La contraseña debe tener al menos 8 caracteres');
       return false;
     }
-    
+
     // Verificar que contenga al menos una letra mayúscula, una minúscula y un número
     const hasUpperCase = /[A-Z]/.test(formData.contrasena);
     const hasLowerCase = /[a-z]/.test(formData.contrasena);
     const hasNumber = /[0-9]/.test(formData.contrasena);
-    
+
     if (!hasUpperCase || !hasLowerCase || !hasNumber) {
       setPasswordError('La contraseña debe contener al menos una letra mayúscula, una minúscula y un número');
       return false;
     }
-    
+
     if (formData.contrasena !== confirmPassword) {
       setPasswordError('Las contraseñas no coinciden');
       return false;
     }
-    
+
     setPasswordError('');
     return true;
   };
@@ -394,17 +408,17 @@ const Beneficiarios = () => {
         setPasswordError('La contraseña debe tener al menos 8 caracteres');
         return;
       }
-      
+
       // Verificar que contenga al menos una letra mayúscula, una minúscula y un número
       const hasUpperCase = /[A-Z]/.test(formData.contrasena);
       const hasLowerCase = /[a-z]/.test(formData.contrasena);
       const hasNumber = /[0-9]/.test(formData.contrasena);
-      
+
       if (!hasUpperCase || !hasLowerCase || !hasNumber) {
         setPasswordError('La contraseña debe contener al menos una letra mayúscula, una minúscula y un número');
         return;
       }
-      
+
       // Verificar que las contraseñas coincidan (solo si ambas tienen valor)
       if (confirmPassword) {
         if (formData.contrasena !== confirmPassword) {
@@ -412,12 +426,12 @@ const Beneficiarios = () => {
           return;
         }
       }
-      
+
       // Si pasa todas las validaciones
       setPasswordError('');
     }
   }, [formData.contrasena, confirmPassword]);
-  
+
   // Estado para mostrar requisitos de contraseña
   const [passwordRequirements, setPasswordRequirements] = useState({
     length: false,
@@ -425,7 +439,7 @@ const Beneficiarios = () => {
     lowercase: false,
     number: false
   });
-  
+
   // Actualizar requisitos de contraseña en tiempo real
   useEffect(() => {
     if (formData.contrasena) {
@@ -475,18 +489,18 @@ const Beneficiarios = () => {
     const hoy = new Date();
     let edad = hoy.getFullYear() - fechaNac.getFullYear();
     const mes = hoy.getMonth() - fechaNac.getMonth();
-    
+
     if (mes < 0 || (mes === 0 && hoy.getDate() < fechaNac.getDate())) {
       edad--;
     }
-    
+
     return edad;
   };
 
   const handleSubmit = async (formData) => {
     try {
       setLoading(true);
-      
+
       const beneficiarioData = {
         nombre: formData.nombre,
         apellido: formData.apellido,
@@ -502,49 +516,74 @@ const Beneficiarios = () => {
 
       if (isEditing && selectedBeneficiario) {
         await apiClient.put(`/api/beneficiarios/${selectedBeneficiario.id}`, beneficiarioData);
+
+        // Mostrar mensaje de éxito para edición
+        setAlertMessage(`Beneficiario "${formData.nombre} ${formData.apellido}" actualizado exitosamente.`);
+        setAlertSeverity('success');
+        setAlertOpen(true);
+
       } else {
         await apiClient.post('/api/beneficiarios', beneficiarioData);
+
+        // Mostrar mensaje de éxito para creación
+        setAlertMessage(`Beneficiario "${formData.nombre} ${formData.apellido}" creado exitosamente.`);
+        setAlertSeverity('success');
+        setAlertOpen(true);
       }
 
       await fetchBeneficiarios(); // Recargar la lista de beneficiarios
       handleCloseForm();
-      
+
     } catch (error) {
       console.error('Error al guardar el beneficiario:', error);
-      
+
       let errorMessage = 'Error al guardar el beneficiario';
       if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       }
-      
-      alert(errorMessage);
+
+      // Mostrar alerta de error en lugar de alert()
+      setAlertMessage(errorMessage);
+      setAlertSeverity('error');
+      setAlertOpen(true);
+
     } finally {
       setLoading(false);
     }
   };
-  
+
   // Función para crear un nuevo beneficiario con usuario y rol
   const handleCreateBeneficiario = async (submitFormData) => {
     try {
       // Validar contraseña antes de enviar
       if (!validatePassword()) {
-        alert('Error: ' + passwordError);
+        setAlertMessage('Error: ' + passwordError);
+        setAlertSeverity('error');
+        setAlertOpen(true);
         return;
       }
 
       setLoading(true);
-      
+
       // Combinar datos del formulario
       const finalFormData = { ...formData, ...submitFormData };
-      
+
+      // --- Validación del teléfono ---
+      if (!/^\d{10}$/.test(finalFormData.telefono || '')) {
+        alert('El teléfono debe contener exactamente 10 dígitos numéricos.');
+        return; // Detiene la ejecución si no cumple
+      }
+
       // Validar que el número de documento tenga el formato correcto (6-15 dígitos)
       const numeroDocumentoLimpio = finalFormData.numero_de_documento.toString().replace(/\D/g, '');
       if (numeroDocumentoLimpio.length < 6 || numeroDocumentoLimpio.length > 15) {
-        alert('El número de documento debe tener entre 6 y 15 dígitos numéricos.');
+        setAlertMessage('El número de documento debe tener entre 6 y 15 dígitos numéricos.');
+        setAlertSeverity('error');
+        setAlertOpen(true);
         setLoading(false);
         return;
       }
-      
+
       // Step 1: Crear Usuario
       console.log('Creando usuario...');
       const usuarioData = {
@@ -553,18 +592,19 @@ const Beneficiarios = () => {
         correo: finalFormData.correo,
         contrasena: finalFormData.contrasena,
         tipo_de_documento: finalFormData.tipo_de_documento,
-        documento: numeroDocumentoLimpio
+        documento: numeroDocumentoLimpio,
+        telefono: finalFormData.telefono || '0000000000',
       };
-      
+
       const usuarioResponse = await apiClient.post('/api/usuarios', usuarioData);
       const usuarioId = usuarioResponse.data._id;
       console.log('Usuario creado con ID:', usuarioId);
-      
+
       // Step 2: Obtener el ID del rol 'Beneficiario'
       console.log('Obteniendo roles...');
       const rolesResponse = await apiClient.get('/api/roles');
       console.log('Respuesta de roles completa:', rolesResponse.data);
-      
+
       // Verificar la estructura de la respuesta
       let roles;
       if (rolesResponse.data && rolesResponse.data.roles) {
@@ -580,19 +620,19 @@ const Beneficiarios = () => {
         console.error('Estructura de respuesta de roles inesperada:', rolesResponse.data);
         throw new Error('Formato de respuesta de roles inesperado');
       }
-      
+
       if (!Array.isArray(roles)) {
         console.error('La respuesta de roles no es un array:', roles);
         throw new Error('Formato de respuesta de roles inesperado');
       }
-      
+
       console.log('Roles disponibles:', roles.map(r => ({ id: r._id, nombre: r.nombre })));
       const beneficiarioRol = roles.find(rol => rol.nombre === 'Beneficiario');
       if (!beneficiarioRol) {
         throw new Error('Rol "Beneficiario" no encontrado');
       }
       console.log('Rol de beneficiario encontrado:', beneficiarioRol);
-      
+
       // Step 3: Crear UsuarioHasRol
       console.log('Creando relación usuario-rol...');
       const usuarioHasRolData = {
@@ -600,27 +640,27 @@ const Beneficiarios = () => {
         rolId: beneficiarioRol._id
       };
       console.log('Datos para crear usuario_has_rol:', usuarioHasRolData);
-      
+
       const usuarioHasRolResponse = await apiClient.post('/api/usuarios_has_rol', usuarioHasRolData);
       console.log('Respuesta de usuarios_has_rol completa:', usuarioHasRolResponse.data);
-      
+
       // La respuesta es un array de relaciones
       if (!Array.isArray(usuarioHasRolResponse.data)) {
         console.error('La respuesta de usuarios_has_rol no es un array:', usuarioHasRolResponse.data);
         throw new Error('Formato de respuesta de usuarios_has_rol inesperado');
       }
-      
+
       // Tomamos la primera relación del array (debería ser la que acabamos de crear)
       const nuevaRelacion = usuarioHasRolResponse.data[0];
       console.log('Primera relación encontrada:', nuevaRelacion);
-      
+
       if (!nuevaRelacion || !nuevaRelacion._id) {
         throw new Error('No se pudo obtener el ID de la relación usuario-rol');
       }
-      
+
       const usuario_has_rolId = nuevaRelacion._id;
       console.log('ID de la relación usuario-rol:', usuario_has_rolId);
-      
+
       // Step 4: Crear Beneficiario
       console.log('Creando beneficiario...');
       const beneficiarioData = {
@@ -634,10 +674,10 @@ const Beneficiarios = () => {
         usuario_has_rolId: usuario_has_rolId,
         clienteId: finalFormData.clienteId // Valor seleccionado del cliente
       };
-      
+
       console.log('Datos del beneficiario a crear:', beneficiarioData);
       await apiClient.post('/api/beneficiarios', beneficiarioData);
-      
+
       // Enviar correo de bienvenida
       try {
         await apiClient.post('/api/email/welcome', {
@@ -652,7 +692,7 @@ const Beneficiarios = () => {
         console.error('Error al enviar correo de bienvenida:', emailError);
         // Continuamos con el proceso aunque falle el envío del correo
       }
-      
+
       // Limpiar formulario y cerrar modal
       setFormData({});
       setConfirmPassword('');
@@ -660,15 +700,15 @@ const Beneficiarios = () => {
       setClienteSearchTerm('');
       await fetchBeneficiarios();
       handleCloseCreateBeneficiarioModal();
-      
+
       // Mostrar mensaje de éxito con Snackbar
       setAlertMessage('Beneficiario creado exitosamente. Se ha enviado un correo de bienvenida.');
       setAlertSeverity('success');
       setAlertOpen(true);
-      
+
     } catch (error) {
       console.error('Error al crear el beneficiario:', error);
-      
+
       // Mostrar información detallada del error para depuración
       if (error.response) {
         // La solicitud fue realizada y el servidor respondió con un código de estado
@@ -703,15 +743,18 @@ const Beneficiarios = () => {
   const handleToggleStatus = async (beneficiarioId) => {
     try {
       setLoading(true);
-      
+
       const beneficiario = beneficiarios.find(b => b.id === beneficiarioId);
       if (!beneficiario) {
         console.error('Beneficiario no encontrado');
+        setAlertMessage('Beneficiario no encontrado');
+        setAlertSeverity('error');
+        setAlertOpen(true);
         return;
       }
 
       const updatedStatus = !beneficiario.estado;
-      
+
       // Preparar datos para actualización
       const updateData = {
         nombre: beneficiario.nombre,
@@ -727,10 +770,26 @@ const Beneficiarios = () => {
 
       await apiClient.put(`/api/beneficiarios/${beneficiarioId}`, updateData);
       await fetchBeneficiarios(); // Recargar la lista de beneficiarios
-      
+
+      // Mostrar mensaje de éxito para cambio de estado
+      const statusText = updatedStatus ? 'activado' : 'desactivado';
+      setAlertMessage(`Beneficiario "${beneficiario.nombre} ${beneficiario.apellido}" ${statusText} exitosamente.`);
+      setAlertSeverity('success');
+      setAlertOpen(true);
+
     } catch (error) {
       console.error('Error al actualizar el estado del beneficiario:', error);
-      alert('Error al actualizar el estado del beneficiario');
+
+      let errorMessage = 'Error al actualizar el estado del beneficiario';
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      }
+
+      // Mostrar alerta de error en lugar de alert()
+      setAlertMessage(errorMessage);
+      setAlertSeverity('error');
+      setAlertOpen(true);
+
     } finally {
       setLoading(false);
     }
@@ -744,12 +803,12 @@ const Beneficiarios = () => {
     { id: 'fechaNacimiento', label: 'Fecha Nacimiento' },
     { id: 'direccion', label: 'Dirección' },
     { id: 'telefono', label: 'Teléfono' },
-    { 
-      id: 'estado', 
+    {
+      id: 'estado',
       label: 'Estado',
       render: (value, row) => (
-        <StatusButton 
-          active={value} 
+        <StatusButton
+          active={value}
           onClick={() => handleToggleStatus(row?.id)}
           disabled={loading}
         />
@@ -762,8 +821,8 @@ const Beneficiarios = () => {
     { id: 'apellido', label: 'Apellido' },
     { id: 'tipoDocumento', label: 'Tipo de Documento' },
     { id: 'numeroDocumento', label: 'Número de Documento' },
-    { 
-      id: 'fechaNacimiento', 
+    {
+      id: 'fechaNacimiento',
       label: 'Fecha de Nacimiento',
       render: (value) => {
         if (!value) return '';
@@ -775,12 +834,12 @@ const Beneficiarios = () => {
     { id: 'direccion', label: 'Dirección' },
     { id: 'telefono', label: 'Teléfono' },
     { id: 'correo', label: 'Correo Electrónico' },
-    { 
-      id: 'estado', 
-      label: 'Estado', 
+    {
+      id: 'estado',
+      label: 'Estado',
       render: (value, row) => (
-        <StatusButton 
-          active={value} 
+        <StatusButton
+          active={value}
           onClick={() => handleToggleStatus(row?.id)}
           disabled={loading}
         />
@@ -791,10 +850,10 @@ const Beneficiarios = () => {
   const formFields = [
     { id: 'nombre', label: 'Nombre', type: 'text', required: true },
     { id: 'apellido', label: 'Apellido', type: 'text', required: true },
-    { 
-      id: 'tipoDocumento', 
-      label: 'Tipo Documento', 
-      type: 'select', 
+    {
+      id: 'tipoDocumento',
+      label: 'Tipo Documento',
+      type: 'select',
       options: [
         { value: 'CC', label: 'Cédula de Ciudadanía (CC)' },
         { value: 'TI', label: 'Tarjeta de Identidad (TI)' },
@@ -803,7 +862,7 @@ const Beneficiarios = () => {
         { value: 'RC', label: 'Registro Civil (RC)' },
         { value: 'NIT', label: 'NIT' }
       ],
-      required: true 
+      required: true
     },
     { id: 'numeroDocumento', label: 'N° Documento', type: 'text', required: true, maxLength: 15 },
     { id: 'fechaNacimiento', label: 'Fecha de Nacimiento', type: 'date', required: true },
@@ -819,7 +878,7 @@ const Beneficiarios = () => {
       <div style={{ padding: '20px', textAlign: 'center' }}>
         <h2>Error al cargar beneficiarios</h2>
         <p style={{ color: 'red', marginBottom: '20px' }}>{error}</p>
-        <button 
+        <button
           onClick={fetchBeneficiarios}
           style={{
             padding: '10px 20px',
@@ -856,23 +915,23 @@ const Beneficiarios = () => {
   return (
     <>
       {error && (
-        <div style={{ 
-          padding: '10px', 
-          backgroundColor: '#f8d7da', 
-          color: '#721c24', 
+        <div style={{
+          padding: '10px',
+          backgroundColor: '#f8d7da',
+          color: '#721c24',
           border: '1px solid #f5c6cb',
           borderRadius: '4px',
           marginBottom: '20px'
         }}>
           <strong>Advertencia:</strong> {error}
-          <button 
+          <button
             onClick={() => setError(null)}
-            style={{ 
-              float: 'right', 
-              background: 'none', 
-              border: 'none', 
-              fontSize: '16px', 
-              cursor: 'pointer' 
+            style={{
+              float: 'right',
+              background: 'none',
+              border: 'none',
+              fontSize: '16px',
+              cursor: 'pointer'
             }}
           >
             ×
@@ -897,7 +956,7 @@ const Beneficiarios = () => {
           }
         ] : []}
       />
-      
+
       <DetailModal
         title={`Detalle del Beneficiario: ${selectedBeneficiario?.nombre || ''}`}
         data={selectedBeneficiario}
@@ -915,7 +974,7 @@ const Beneficiarios = () => {
         onSubmit={handleSubmit}
         loading={loading}
       />
-      
+
       {/* Modal para crear beneficiario completo (con usuario y rol) */}
       <FormModal
         title="Crear Beneficiario Completo"
@@ -926,9 +985,9 @@ const Beneficiarios = () => {
         }}
         fields={[
           // Campo de búsqueda de cliente integrado
-          { 
-            id: 'clienteSearch', 
-            label: 'Buscar Cliente', 
+          {
+            id: 'clienteSearch',
+            label: 'Buscar Cliente',
             type: 'text',
             placeholder: 'Buscar por nombre, apellido o documento',
             fullWidth: true,
@@ -937,13 +996,13 @@ const Beneficiarios = () => {
               setClienteSearchTerm(value);
               // Actualizar el campo en el formulario
               setFieldValue('clienteSearch', value);
-              
+
               // Si el campo está vacío, limpiar la lista de resultados
               if (!value.trim()) {
                 setClientesFiltrados([]);
                 return;
               }
-              
+
               // Filtrar clientes que coincidan con la búsqueda
               const searchTermLower = value.toLowerCase();
               const matches = clientes.filter(
@@ -952,14 +1011,14 @@ const Beneficiarios = () => {
                   cliente.apellido.toLowerCase().includes(searchTermLower) ||
                   (cliente.numero_de_documento && cliente.numero_de_documento.includes(value))
               );
-              
+
               setClientesFiltrados(matches);
-              
+
               // Si solo hay un resultado, seleccionarlo automáticamente
               if (matches.length === 1) {
                 const cliente = matches[0];
-                setFormData(prev => ({ 
-                  ...prev, 
+                setFormData(prev => ({
+                  ...prev,
                   clienteId: cliente._id,
                   direccion: cliente.direccion || prev.direccion
                 }));
@@ -971,18 +1030,18 @@ const Beneficiarios = () => {
             }
           },
           // Campo de nombre del cliente (antes selección de cliente)
-          { 
-            id: 'clienteId', 
-            label: 'Nombre del Cliente', 
+          {
+            id: 'clienteId',
+            label: 'Nombre del Cliente',
             type: 'select',
             required: true,
             options: clientesFiltrados.map(cliente => ({
               value: cliente._id || cliente.id,
               label: `${cliente.nombre} ${cliente.apellido} - ${cliente.tipo_de_documento || cliente.tipoDocumento} ${cliente.numero_de_documento || cliente.numeroDocumento}`
             })),
-            helperText: clientesLoading ? 'Cargando clientes...' : 
-                       clientesError ? clientesError : 
-                       clientesFiltrados.length === 0 ? 'No hay clientes que coincidan con la búsqueda' : 'Seleccione el cliente',
+            helperText: clientesLoading ? 'Cargando clientes...' :
+              clientesError ? clientesError :
+                clientesFiltrados.length === 0 ? 'No hay clientes que coincidan con la búsqueda' : 'Seleccione el cliente',
             validation: (value) => {
               if (!value) {
                 return 'Debe seleccionar un cliente';
@@ -992,7 +1051,7 @@ const Beneficiarios = () => {
             onChange: (value, formData, setFieldValue) => {
               setFormData(prev => ({ ...prev, clienteId: value }));
               setFieldValue('clienteId', value);
-              
+
               // Auto-llenar dirección del cliente seleccionado
               const clienteSeleccionado = clientes.find(cliente => cliente._id === value);
               if (clienteSeleccionado) {
@@ -1000,7 +1059,7 @@ const Beneficiarios = () => {
                 const nombreCompleto = `${clienteSeleccionado.nombre} ${clienteSeleccionado.apellido}`;
                 setClienteSearchTerm(nombreCompleto);
                 setFieldValue('clienteSearch', nombreCompleto);
-                
+
                 // Auto-llenar dirección
                 if (clienteSeleccionado.direccion) {
                   setFormData(prev => ({ ...prev, direccion: clienteSeleccionado.direccion }));
@@ -1010,10 +1069,10 @@ const Beneficiarios = () => {
             }
           },
           // Datos del beneficiario
-          { 
-            id: 'nombre', 
-            label: 'Nombre', 
-            type: 'text', 
+          {
+            id: 'nombre',
+            label: 'Nombre',
+            type: 'text',
             required: true,
             validation: (value) => {
               if (!value || value.trim().length === 0) {
@@ -1027,10 +1086,10 @@ const Beneficiarios = () => {
               setFieldValue('nombre', value);
             }
           },
-          { 
-            id: 'apellido', 
-            label: 'Apellido', 
-            type: 'text', 
+          {
+            id: 'apellido',
+            label: 'Apellido',
+            type: 'text',
             required: true,
             validation: (value) => {
               if (!value || value.trim().length === 0) {
@@ -1043,10 +1102,10 @@ const Beneficiarios = () => {
               setFieldValue('apellido', value);
             }
           },
-          { 
-            id: 'tipo_de_documento', 
-            label: 'Tipo Documento', 
-            type: 'select', 
+          {
+            id: 'tipo_de_documento',
+            label: 'Tipo Documento',
+            type: 'select',
             options: [
               { value: 'CC', label: 'Cédula de Ciudadanía (CC)' },
               { value: 'TI', label: 'Tarjeta de Identidad (TI)' },
@@ -1061,10 +1120,10 @@ const Beneficiarios = () => {
               setFieldValue('tipo_de_documento', value);
             }
           },
-          { 
-            id: 'numero_de_documento', 
-            label: 'N° Documento', 
-            type: 'text', 
+          {
+            id: 'numero_de_documento',
+            label: 'N° Documento',
+            type: 'text',
             required: true,
             maxLength: 10,
             validation: (value) => {
@@ -1082,20 +1141,20 @@ const Beneficiarios = () => {
               setFieldValue('numero_de_documento', value);
             }
           },
-          { 
-            id: 'fechaDeNacimiento', 
-            label: 'Fecha de Nacimiento', 
-            type: 'date', 
+          {
+            id: 'fechaDeNacimiento',
+            label: 'Fecha de Nacimiento',
+            type: 'date',
             required: true,
             onChange: (value, formData, setFieldValue) => {
               setFormData(prev => ({ ...prev, fechaDeNacimiento: value }));
               setFieldValue('fechaDeNacimiento', value);
             }
           },
-          { 
-            id: 'direccion', 
-            label: 'Dirección', 
-            type: 'text', 
+          {
+            id: 'direccion',
+            label: 'Dirección',
+            type: 'text',
             required: true,
             helperText: 'Se auto-completa con la dirección del cliente seleccionado',
             onChange: (value, formData, setFieldValue) => {
@@ -1103,10 +1162,10 @@ const Beneficiarios = () => {
               setFieldValue('direccion', value);
             }
           },
-          { 
-            id: 'telefono', 
-            label: 'Teléfono', 
-            type: 'text', 
+          {
+            id: 'telefono',
+            label: 'Teléfono',
+            type: 'text',
             required: true,
             maxLength: 10,
             onChange: (value, formData, setFieldValue) => {
@@ -1114,12 +1173,12 @@ const Beneficiarios = () => {
               setFieldValue('telefono', value);
             }
           },
-          
+
           // Datos de acceso
-          { 
-            id: 'correo', 
-            label: 'Correo Electrónico', 
-            type: 'email', 
+          {
+            id: 'correo',
+            label: 'Correo Electrónico',
+            type: 'email',
             required: true,
             validation: (value) => {
               if (!value || value.trim().length === 0) {
@@ -1136,11 +1195,11 @@ const Beneficiarios = () => {
               setFieldValue('correo', value);
             }
           },
-          { 
-            id: 'contrasena', 
-            label: 'Contraseña', 
-            type: 'password', 
-            required: true, 
+          {
+            id: 'contrasena',
+            label: 'Contraseña',
+            type: 'password',
+            required: true,
             maxLength: 10,
             validation: (value) => {
               if (!value || value.length === 0) {
@@ -1149,23 +1208,23 @@ const Beneficiarios = () => {
               if (value.length > 10) {
                 return 'La contraseña no debe exceder los 10 caracteres';
               }
-              
+
               // Verificar que contenga al menos una letra mayúscula, una minúscula y un número
               const hasUpperCase = /[A-Z]/.test(value);
               const hasLowerCase = /[a-z]/.test(value);
               const hasNumber = /[0-9]/.test(value);
-              
+
               if (!hasUpperCase || !hasLowerCase || !hasNumber) {
                 return 'La contraseña debe contener al menos una letra mayúscula, una minúscula y un número';
               }
-              
+
               return null;
             },
             validateOnChange: true,
             helperText: (formData) => {
               // Solo mostrar los requisitos cuando el campo está enfocado y tiene contenido
               if (!formData.contrasena) return null;
-              
+
               return (
                 <>
                   <ul style={{ margin: '4px 0', paddingLeft: '20px', listStyleType: 'none' }}>
@@ -1191,37 +1250,37 @@ const Beneficiarios = () => {
               handlePasswordChange(value);
             }
           },
-          { 
-            id: 'confirmarContrasena', 
-            label: 'Confirmar Contraseña', 
-            type: 'password', 
-            required: true, 
+          {
+            id: 'confirmarContrasena',
+            label: 'Confirmar Contraseña',
+            type: 'password',
+            required: true,
             maxLength: 10,
             placeholder: 'Confirme su contraseña',
             validation: (value, formData) => {
               if (!value || value.length === 0) {
                 return 'Debe confirmar la contraseña';
               }
-              
+
               // Primero verificamos si la contraseña original cumple con los requisitos
               const passwordValue = formData.contrasena || '';
               if (passwordValue.length < 8) {
                 return 'La contraseña debe tener al menos 8 caracteres';
               }
-              
+
               const hasUpperCase = /[A-Z]/.test(passwordValue);
               const hasLowerCase = /[a-z]/.test(passwordValue);
               const hasNumber = /[0-9]/.test(passwordValue);
-              
+
               if (!hasUpperCase || !hasLowerCase || !hasNumber) {
                 return 'La contraseña debe contener al menos una letra mayúscula, una minúscula y un número';
               }
-              
+
               // Si la contraseña original es válida, verificamos que coincidan
               if (value !== passwordValue) {
                 return 'Las contraseñas no coinciden';
               }
-              
+
               return null;
             },
             validateOnChange: true,
@@ -1229,9 +1288,9 @@ const Beneficiarios = () => {
             helperText: (formData) => {
               // Solo mostrar mensaje cuando el campo tiene contenido
               if (!formData.confirmarContrasena) return null;
-              
-              return formData.confirmarContrasena && formData.contrasena === formData.confirmarContrasena ? 
-                <span style={{ color: 'green' }}>✓ Las contraseñas coinciden</span> : 
+
+              return formData.confirmarContrasena && formData.contrasena === formData.confirmarContrasena ?
+                <span style={{ color: 'green' }}>✓ Las contraseñas coinciden</span> :
                 <span>{passwordError || 'Debe coincidir con la contraseña'}</span>;
             },
             onChange: (value, formData, setFieldValue) => {
@@ -1248,17 +1307,17 @@ const Beneficiarios = () => {
         submitButtonText="Crear Beneficiario"
       />
       {/* Snackbar para mostrar alertas */}
-      <Snackbar 
-        open={alertOpen} 
-        autoHideDuration={6000} 
+      <Snackbar
+        open={alertOpen}
+        autoHideDuration={6000}
         onClose={handleCloseAlert}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
-        <Alert 
-          onClose={handleCloseAlert} 
-          severity={alertSeverity} 
+        <Alert
+          onClose={handleCloseAlert}
+          severity={alertSeverity}
           variant="filled"
-          sx={{ 
+          sx={{
             width: '100%',
             ...(alertSeverity === 'success' && {
               bgcolor: '#2e7d32',

@@ -402,6 +402,7 @@ const VentaMatriculas = () => {
               contrasena: usuarioBeneficiario.contrasena,
               documento: usuarioBeneficiario.documento,
               tipo_de_documento: beneficiario.tipoDocumento,
+              telefono: beneficiario.telefono || usuarioBeneficiario.telefono,
               rol: "usuario",
               estado: true,
             })
