@@ -1,563 +1,175 @@
 const Usuario = require('../models/usuario');
+const Profesor = require('../models/profesor');
+const UsuarioHasRol = require('../models/UsuarioHasRol');
+const Rol = require('../models/rol');
 const bcrypt = require('bcryptjs');
-const emailController = require('./emailController');
+const mongoose = require('mongoose');
 
-// GET - Obtener todos los usuarios
+// Función auxiliar para manejar errores
+const handleValidationError = (error) => {
+  if (error.name === 'ValidationError') {
+    const messages = Object.values(error.errors).map(err => err.message);
+    return { message: 'Error de validación', details: messages.join(', ') };
+  }
+  if (error.code === 11000) {
+    const field = Object.keys(error.keyValue)[0];
+    return { message: 'Duplicado', details: `Ya existe un registro con ${field}: "${error.keyValue[field]}"` };
+  }
+  return { message: error.message || 'Error interno' };
+};
+
+// GET todos
 exports.getUsuarios = async (req, res) => {
   try {
-    const usuarios = await Usuario.find().select('-contrasena');
-    res.json({ success: true, usuarios });
+    const usuarios = await Usuario.find().sort({ nombre: 1 });
+    res.json(usuarios);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Error al obtener usuarios', error: error.message });
   }
 };
 
-// GET - Obtener un usuario por ID
+// GET por ID
 exports.getUsuarioById = async (req, res) => {
   try {
-    const usuario = await Usuario.findById(req.params.id).select('-contrasena');
-    if (usuario) {
-      res.json({ success: true, usuario });
-    } else {
-      res.status(404).json({ message: 'Usuario no encontrado' });
-    }
+    const usuario = await Usuario.findById(req.params.id);
+    if (!usuario) return res.status(404).json({ message: 'Usuario no encontrado' });
+    res.json(usuario);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Error al obtener usuario', error: error.message });
   }
 };
 
-// POST - Crear nuevo usuario
+// POST crear usuario (+ profesor si aplica)
 exports.createUsuario = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
   try {
-    console.log('Body recibido en /api/usuarios:', req.body);
-    console.log('Longitud documento:', req.body.documento?.length || 0);
+    console.log("Datos recibidos en createUsuario:", req.body);
 
-    // Validar campos requeridos
-    if (!req.body.nombre || !req.body.apellido || !req.body.correo || !req.body.tipo_de_documento || !req.body.documento) {
-      console.warn('Error: Faltan campos obligatorios');
-      return res.status(400).json({ message: 'Todos los campos obligatorios deben ser proporcionados' });
+    const {
+      nombre,
+      apellido,
+      correo,
+      contrasena,
+      rol,
+      estado,
+      tipo_de_documento,
+      documento,
+      telefono,
+      direccion,
+      especialidades // solo si es profesor
+    } = req.body;
+
+    // General
+    if (!nombre || !apellido || !correo || !contrasena || !tipo_de_documento || !documento) {
+      return res.status(400).json({ message: 'Faltan campos requeridos' });
     }
 
-    // Validar formato de correo
-    const emailRegex = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
-    if (!emailRegex.test(req.body.correo)) {
-      console.warn('Error: Formato de correo no válido:', req.body.correo);
-      let codePoints = [];
-      try {
-        codePoints = Array.from(req.body.correo).map(ch => ch.codePointAt(0));
-      } catch (e) {
-        codePoints = [];
-      }
-      return res.status(400).json({
-        message: 'El formato del correo electrónico no es válido',
-        receivedCorreo: req.body.correo,
-        codePoints,
-        regex: emailRegex.toString()
-      });
+    // Asignar rol solo si llega (profesor, admin), y si no llega, dejar que el flujo siga igual.
+// Nota: La relación usuario-rol se crea más abajo, después de guardar el usuario (solo si llega "rol").
+
+    // Validación extra solo si es profesor
+    if (rol === 'profesor' && (!especialidades || especialidades.length === 0)) {
+      return res.status(400).json({ message: 'Un profesor debe tener al menos una especialidad' });
     }
 
-    // Validar existencia por correo o documento
-    const usuarioExistente = await Usuario.findOne({
-      $or: [
-        { correo: req.body.correo.toLowerCase() },
-        { documento: req.body.documento }
-      ]
-    });
-    if (usuarioExistente) {
-      console.warn('Error: Usuario ya existe con correo o documento');
+    // Validar duplicados
+    const existeUsuario = await Usuario.findOne({ $or: [{ correo }, { documento }] }).session(session);
+    if (existeUsuario) {
       return res.status(400).json({ message: 'Ya existe un usuario con este correo o documento' });
     }
 
     // Encriptar contraseña
-    let hash = req.body.contrasena;
-    if (req.body.contrasena) {
-      const salt = await bcrypt.genSalt(10);
-      hash = await bcrypt.hash(req.body.contrasena, salt);
-    }
+    const salt = await bcrypt.genSalt(10);
+    const hash = await bcrypt.hash(contrasena, salt);
 
-    // Validar tipo de documento
-    const tiposDocumentoValidos = ['TI', 'CC', 'CE', 'PP', 'NIT'];
-    if (!tiposDocumentoValidos.includes(req.body.tipo_de_documento)) {
-      console.warn('Error: Tipo de documento no válido:', req.body.tipo_de_documento);
-      return res.status(400).json({ message: 'Tipo de documento no válido' });
-    }
 
-    // Validar formato de documento
-    const documentoRegex = /^[0-9]{6,15}$/;
-    if (!documentoRegex.test(req.body.documento)) {
-      console.warn('Error: Formato de documento no válido:', req.body.documento);
-      return res.status(400).json({ message: 'El documento debe contener solo números, entre 6 y 15 dígitos' });
-    }
-
-    // Crear nuevo usuario
     const usuario = new Usuario({
-      nombre: req.body.nombre,
-      apellido: req.body.apellido,
-      tipo_de_documento: req.body.tipo_de_documento,
-      documento: req.body.documento,
-      correo: req.body.correo.toLowerCase(),
+      nombre: nombre.trim(),
+      apellido: apellido.trim(),
+      correo: correo.toLowerCase().trim(),
       contrasena: hash,
-      telefono: req.body.telefono,
-      estado: req.body.estado !== undefined ? req.body.estado : true,
-      rol: req.body.rol || 'usuario'
+      rol,
+      estado: estado !== undefined ? estado : true,
+      tipo_de_documento,
+      documento: documento.toString().trim(),
+      telefono: telefono ? telefono.trim() : undefined,   // ✅ no rompe si no viene
+      direccion: direccion ? direccion.trim() : undefined // ✅ no rompe si no viene
     });
+    const nuevoUsuario = await usuario.save({ session });
 
-    const nuevoUsuario = await usuario.save();
-    const usuarioRespuesta = nuevoUsuario.toObject();
-    delete usuarioRespuesta.contrasena;
 
-    // Si es profesor, crear el registro asociado y relación de roles
-    if (req.body.rol === 'profesor' || req.body.esProfesor) {
-      const mongoose = require('mongoose');
-      const session = await mongoose.startSession();
-      await session.startTransaction();
-      try {
-        const Profesor = require('../models/profesor');
-        const profesorExistente = await Profesor.findOne({
-          $or: [
-            { correo: req.body.correo },
-            { identificacion: req.body.documento }
-          ]
-        }).session(session);
+    let nuevoProfesor = null;
 
-        if (!profesorExistente) {
-          const profesorData = {
-            usuarioId: nuevoUsuario._id,
-            nombres: req.body.nombre,
-            apellidos: req.body.apellido,
-            tipoDocumento: req.body.tipo_de_documento,
-            identificacion: req.body.documento,
-            correo: req.body.correo,
-            estado: 'Activo',
-            telefono: req.body.telefono || '0000000000',
-            direccion: req.body.direccion || undefined,
-            especialidades: Array.isArray(req.body.especialidades) && req.body.especialidades.length > 0
-              ? req.body.especialidades
-              : ['General']
-          };
-
-          const nuevoProfesor = new Profesor(profesorData);
-          await nuevoProfesor.save({ session });
-
-          const UsuarioHasRol = require('../models/UsuarioHasRol');
-          const Rol = require('../models/rol');
-          const rolProfesor = await Rol.findOne({ nombre: 'Profesor' }).session(session);
-          if (!rolProfesor) {
-            throw new Error('No se encontró el rol de profesor');
-          }
-
-          const nuevaRelacion = new UsuarioHasRol({
-            usuarioId: nuevoUsuario._id,
-            rolId: rolProfesor._id
-          });
-          await nuevaRelacion.save({ session });
-
-          await session.commitTransaction();
-          console.log('Profesor y relación usuario-rol creados exitosamente');
-        }
-      } catch (error) {
-        await session.abortTransaction();
-        console.error('Error al crear profesor:', error);
-        return res.status(500).json({
-          message: 'Error al crear el profesor',
-          error: error.message
-        });
-      } finally {
-        session.endSession();
+    // Si el rol es profesor, crear también Profesor
+    if (rol === 'profesor') {
+      const existeProfesor = await Profesor.findOne({ $or: [{ correo }, { identificacion: documento }] }).session(session);
+      if (existeProfesor) {
+        throw new Error('Ya existe un profesor con este correo o documento');
       }
+
+      nuevoProfesor = new Profesor({
+        usuarioId: nuevoUsuario._id,
+        nombres: nombre.trim(),
+        apellidos: apellido.trim(),
+        tipoDocumento: tipo_de_documento,
+        identificacion: documento.toString().trim(),
+        telefono: telefono.trim(),
+        direccion: direccion?.trim(),
+        correo: correo.toLowerCase().trim(),
+        especialidades: especialidades.map(e => e.trim()),
+        estado: estado ? 'Activo' : 'Inactivo'
+      });
+      await nuevoProfesor.save({ session });
     }
 
-    // Enviar correo de bienvenida
-    if (req.body.contrasena) {
-      await emailController.sendWelcomeEmail(usuario.correo, usuario.nombre, req.body.contrasena);
+    // Crear relación usuario-rol solo si llega 'rol' en la petición
+    if (rol) {
+      const rolDoc = await Rol.findOne({ nombre: rol.charAt(0).toUpperCase() + rol.slice(1) }).session(session);
+      if (!rolDoc) throw new Error(`No se encontró el rol ${rol}`);
+
+      const relacion = new UsuarioHasRol({
+        usuarioId: nuevoUsuario._id,
+        rolId: rolDoc._id,
+        estado: true
+      });
+      await relacion.save({ session });
     }
 
-    res.status(201).json(usuarioRespuesta);
-  } catch (error) {
-    console.error('Error detallado al crear usuario:', error);
-    res.status(400).json({
-      message: error.message,
-      stack: error.stack
+    await session.commitTransaction();
+    res.status(201).json({
+      message: 'Usuario creado correctamente',
+      usuario: { ...nuevoUsuario.toObject(), contrasena: undefined },
+      profesor: nuevoProfesor
     });
+  } catch (error) {
+    await session.abortTransaction();
+    console.error('Error al crear usuario:', error);
+    res.status(400).json(handleValidationError(error));
+  } finally {
+    session.endSession();
   }
 };
 
-// PUT - Actualizar usuario
+// PUT actualizar usuario
 exports.updateUsuario = async (req, res) => {
   try {
-    // Validar formato de correo si se proporciona (ASCII-only)
-    if (req.body.correo) {
-  const emailRegex = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
-      if (!emailRegex.test(req.body.correo)) {
-        let codePoints = [];
-        try {
-          codePoints = Array.from(req.body.correo).map(ch => ch.codePointAt(0));
-        } catch (e) {
-          codePoints = [];
-        }
-        return res.status(400).json({
-          message: 'El formato del correo electrónico no es válido',
-          receivedCorreo: req.body.correo,
-          codePoints,
-          regex: emailRegex.toString()
-        });
-      }
-    }
-
-    // Validar tipo de documento si se proporciona
-    if (req.body.tipo_de_documento) {
-      const tiposDocumentoValidos = ['TI', 'CC', 'CE', 'PP', 'NIT'];
-      if (!tiposDocumentoValidos.includes(req.body.tipo_de_documento)) {
-        return res.status(400).json({ message: 'Tipo de documento no válido' });
-      }
-    }
-
-    // Validar formato de documento si se proporciona
-    if (req.body.documento) {
-      const documentoRegex = /^[0-9]{6,15}$/;
-      if (!documentoRegex.test(req.body.documento)) {
-        return res.status(400).json({ message: 'El documento debe contener solo números, entre 6 y 15 dígitos' });
-      }
-    }
-
-    const usuario = await Usuario.findById(req.params.id);
-    if (usuario) {
-      // Campos que se pueden actualizar
-      const camposActualizables = [
-        'nombre',
-        'apellido',
-        'tipo_de_documento',
-        'documento',
-        'correo',
-        'estado',
-        'rol'
-      ];
-
-      // Verificar si el correo ya existe en otro usuario
-      if (req.body.correo && req.body.correo !== usuario.correo) {
-        const usuarioExistente = await Usuario.findOne({
-          _id: { $ne: req.params.id },
-          correo: req.body.correo.toLowerCase()
-        });
-        if (usuarioExistente) {
-          return res.status(400).json({ message: 'Ya existe un usuario con este correo' });
-        }
-      }
-
-      // Verificar si el documento ya existe en otro usuario
-      if (req.body.documento && req.body.documento !== usuario.documento) {
-        const usuarioExistente = await Usuario.findOne({
-          _id: { $ne: req.params.id },
-          documento: req.body.documento
-        });
-        if (usuarioExistente) {
-          return res.status(400).json({ message: 'Ya existe un usuario con este documento' });
-        }
-      }
-
-      // Actualizar solo los campos permitidos que vienen en el request
-      camposActualizables.forEach(campo => {
-        if (req.body[campo] !== undefined) {
-          usuario[campo] = campo === 'correo' ? req.body[campo].toLowerCase() : req.body[campo];
-        }
-      });
-
-      // Solo actualizar contraseña si se proporciona una nueva
-      if (req.body.contrasena) {
-        const salt = await bcrypt.genSalt(10);
-        usuario.contrasena = await bcrypt.hash(req.body.contrasena, salt);
-      }
-
-      const usuarioActualizado = await usuario.save();
-      
-      // Verificar si el usuario tiene rol de profesor para actualizar o crear entrada en la colección de profesores
-      if (usuarioActualizado.rol === 'profesor' || req.body.esProfesor) {
-        let session;
-        try {
-          const mongoose = require('mongoose');
-          session = await mongoose.startSession();
-          await session.startTransaction();
-
-          try {
-            // Importar el modelo de Profesor
-            const Profesor = require('../models/profesor');
-            const UsuarioHasRol = require('../models/UsuarioHasRol');
-            const Rol = require('../models/rol');
-            
-            // Buscar si existe un profesor asociado a este usuario
-            let profesor = await Profesor.findOne({ usuarioId: usuarioActualizado._id }).session(session);
-            
-            // Datos del profesor a actualizar o crear
-            let profesorData = {
-              nombres: usuarioActualizado.nombre,
-              apellidos: usuarioActualizado.apellido,
-              tipoDocumento: usuarioActualizado.tipo_de_documento,
-              identificacion: usuarioActualizado.documento,
-              correo: usuarioActualizado.correo,
-              estado: usuarioActualizado.estado ? 'Activo' : 'Inactivo'
-            };
-            
-            // Agregar campos opcionales si están presentes en la solicitud
-            if (req.body.telefono) profesorData.telefono = req.body.telefono;
-            if (req.body.direccion) profesorData.direccion = req.body.direccion;
-            if (req.body.especialidades) profesorData.especialidades = req.body.especialidades;
-            
-            if (profesor) {
-              // Mantener los campos existentes si no se proporcionan nuevos
-              profesorData = {
-                ...profesor.toObject(),
-                ...profesorData,
-                especialidades: req.body.especialidades || profesor.especialidades,
-                telefono: req.body.telefono || profesor.telefono,
-                direccion: req.body.direccion || profesor.direccion
-              };
-              
-              // Actualizar profesor existente
-              await Profesor.findByIdAndUpdate(
-                profesor._id,
-                { $set: profesorData },
-                { new: true, session, runValidators: true }
-              );
-            } else {
-              // Crear nuevo profesor
-              profesorData.usuarioId = usuarioActualizado._id;
-              
-              // Si no hay especialidades, agregar una por defecto
-              if (!profesorData.especialidades || !Array.isArray(profesorData.especialidades) || profesorData.especialidades.length === 0) {
-                profesorData.especialidades = ['General'];
-              }
-              
-              // Validar y asignar teléfono
-              profesorData.telefono = req.body.telefono || '0000000000';
-              
-              // Validar y asignar dirección
-              if (req.body.direccion) {
-                profesorData.direccion = req.body.direccion;
-              }
-              
-              const nuevoProfesor = new Profesor(profesorData);
-              await nuevoProfesor.save({ session });
-
-              // Verificar y crear la relación usuario-rol si no existe
-              const rolProfesor = await Rol.findOne({ nombre: 'Profesor' }).session(session);
-              if (!rolProfesor) {
-                throw new Error('No se encontró el rol de profesor');
-              }
-
-              const relacionExistente = await UsuarioHasRol.findOne({
-                usuarioId: usuarioActualizado._id,
-                rolId: rolProfesor._id
-              }).session(session);
-
-              if (!relacionExistente) {
-                const nuevaRelacion = new UsuarioHasRol({
-                  usuarioId: usuarioActualizado._id,
-                  rolId: rolProfesor._id
-                });
-                await nuevaRelacion.save({ session });
-              }
-            }
-
-            await session.commitTransaction();
-            console.log('Profesor y relación usuario-rol actualizados exitosamente');
-          } catch (error) {
-            if (session) await session.abortTransaction();
-            console.error('Error al actualizar/crear profesor automáticamente:', error);
-            return res.status(500).json({ 
-              message: 'Error al actualizar/crear el profesor',
-              error: error.message 
-            });
-          } finally {
-            if (session) session.endSession();
-          }
-        } catch (profesorError) {
-          console.error('Error al actualizar/crear profesor automáticamente:', profesorError);
-          return res.status(500).json({ 
-            message: 'Error al actualizar/crear el profesor',
-            error: profesorError.message 
-          });
-        }
-      }
-
-      const usuarioRespuesta = usuarioActualizado.toObject();
-      delete usuarioRespuesta.contrasena;
-      return res.json(usuarioRespuesta);
-    } else {
-      res.status(404).json({ message: 'Usuario no encontrado' });
-    }
+    const usuario = await Usuario.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    if (!usuario) return res.status(404).json({ message: 'Usuario no encontrado' });
+    res.json(usuario);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json(handleValidationError(error));
   }
 };
 
-// DELETE - Eliminar usuario
+// DELETE eliminar usuario
 exports.deleteUsuario = async (req, res) => {
   try {
     const usuario = await Usuario.findById(req.params.id);
-    if (!usuario) {
-      return res.status(404).json({ message: 'Usuario no encontrado' });
-    }
-
-    // Obtener los roles del usuario
-    const UsuarioHasRol = require('../models/UsuarioHasRol');
-    const Rol = require('../models/rol');
-    
-    const usuarioRoles = await UsuarioHasRol.find({ usuarioId: req.params.id })
-      .populate('rolId');
-    
-    const rolesNombres = usuarioRoles.map(ur => ur.rolId.nombre.toLowerCase());
-    
-    // Validaciones de integridad referencial según el rol
-    
-    // 1. Si el usuario tiene rol de Cliente
-    if (rolesNombres.includes('cliente')) {
-      const Beneficiario = require('../models/Beneficiario');
-      const beneficiariosAsociados = await Beneficiario.find({ clienteId: req.params.id });
-      
-      if (beneficiariosAsociados.length > 0) {
-        return res.status(400).json({
-          message: 'No se puede eliminar el usuario porque tiene beneficiarios asociados',
-          details: `El usuario está asociado a ${beneficiariosAsociados.length} beneficiario(s)`,
-          associatedRecords: beneficiariosAsociados.map(b => ({
-            id: b._id,
-            nombre: `${b.nombre} ${b.apellido}`,
-            documento: b.numero_de_documento
-          }))
-        });
-      }
-    }
-    
-    // 2. Si el usuario tiene rol de Beneficiario
-    if (rolesNombres.includes('beneficiario')) {
-      // Verificar si está asociado a matrículas
-      const Matricula = require('../models/Matricula');
-      const Venta = require('../models/Venta');
-      
-      // Buscar ventas donde el beneficiario sea el usuario actual
-      const ventasAsociadas = await Venta.find({ beneficiario: req.params.id });
-      
-      if (ventasAsociadas.length > 0) {
-        return res.status(400).json({
-          message: 'No se puede eliminar el usuario porque está asociado a ventas/matrículas',
-          details: `El usuario está asociado a ${ventasAsociadas.length} venta(s)`,
-          associatedRecords: ventasAsociadas.map(v => ({
-            id: v._id,
-            codigoVenta: v.codigoVenta,
-            fechaVenta: v.fechaVenta
-          }))
-        });
-      }
-      
-      // Verificar si está asociado a programaciones de clase
-      const ProgramacionClase = require('../models/ProgramacionClase');
-      const programacionesClase = await ProgramacionClase.find({
-        $or: [
-          { venta: { $in: ventasAsociadas.map(v => v._id) } },
-          { beneficiariosAdicionales: { $in: ventasAsociadas.map(v => v._id) } }
-        ]
-      });
-      
-      if (programacionesClase.length > 0) {
-        return res.status(400).json({
-          message: 'No se puede eliminar el usuario porque está asociado a programaciones de clase',
-          details: `El usuario está asociado a ${programacionesClase.length} programación(es) de clase`,
-          associatedRecords: programacionesClase.map(pc => ({
-            id: pc._id,
-            dia: pc.dia,
-            horaInicio: pc.horaInicio,
-            horaFin: pc.horaFin,
-            estado: pc.estado
-          }))
-        });
-      }
-    }
-    
-    // 3. Si el usuario tiene rol de Profesor
-    if (rolesNombres.includes('profesor')) {
-      const Profesor = require('../models/profesor');
-      const ProgramacionProfesor = require('../models/ProgramacionProfesor');
-      const ProgramacionClase = require('../models/ProgramacionClase');
-      
-      // Buscar el registro de profesor asociado al usuario
-      const profesorRecord = await Profesor.findOne({ usuarioId: req.params.id });
-      
-      if (profesorRecord) {
-        // Verificar programaciones de profesor
-        const programacionesProfesor = await ProgramacionProfesor.find({ 
-          profesor: profesorRecord._id,
-          estado: { $in: ['activo', 'completado'] }
-        });
-        
-        if (programacionesProfesor.length > 0) {
-          return res.status(400).json({
-            message: 'No se puede eliminar el usuario porque tiene programaciones de profesor asociadas',
-            details: `El profesor está asociado a ${programacionesProfesor.length} programación(es) de profesor`,
-            associatedRecords: programacionesProfesor.map(pp => ({
-              id: pp._id,
-              horaInicio: pp.horaInicio,
-              horaFin: pp.horaFin,
-              estado: pp.estado,
-              diasSeleccionados: pp.diasSeleccionados
-            }))
-          });
-        }
-        
-        // Verificar programaciones de clase donde participe el profesor
-        const programacionesClaseProfesor = await ProgramacionClase.find({
-          programacionProfesor: { $in: programacionesProfesor.map(pp => pp._id) }
-        });
-        
-        if (programacionesClaseProfesor.length > 0) {
-          return res.status(400).json({
-            message: 'No se puede eliminar el usuario porque tiene programaciones de clase asociadas como profesor',
-            details: `El profesor está asociado a ${programacionesClaseProfesor.length} programación(es) de clase`,
-            associatedRecords: programacionesClaseProfesor.map(pc => ({
-              id: pc._id,
-              dia: pc.dia,
-              horaInicio: pc.horaInicio,
-              horaFin: pc.horaFin,
-              estado: pc.estado
-            }))
-          });
-        }
-      }
-    }
-    
-    // Si pasa todas las validaciones, proceder con la eliminación
+    if (!usuario) return res.status(404).json({ message: 'Usuario no encontrado' });
     await usuario.deleteOne();
-    
-    // También eliminar las relaciones usuario-rol
-    await UsuarioHasRol.deleteMany({ usuarioId: req.params.id });
-    
-    // Si el usuario tenía rol de cliente, eliminar también el registro de cliente
-    if (rolesNombres.includes('cliente')) {
-      const Cliente = require('../models/Cliente');
-      // Buscar cliente por número de documento y nombre/apellido
-      if (usuario.documento) {
-        const clientesEliminados = await Cliente.deleteMany({
-          numeroDocumento: usuario.documento,
-          nombre: usuario.nombre,
-          apellido: usuario.apellido
-        });
-        console.log(`Clientes eliminados: ${clientesEliminados.deletedCount}`);
-      }
-    }
-    
-    res.json({ 
-      message: 'Usuario eliminado exitosamente',
-      deletedUser: {
-        id: usuario._id,
-        nombre: usuario.nombre,
-        apellido: usuario.apellido,
-        correo: usuario.correo
-      }
-    });
-    
+    res.json({ message: 'Usuario eliminado correctamente' });
   } catch (error) {
-    console.error('Error al eliminar usuario:', error);
-    res.status(500).json({ 
-      message: 'Error interno del servidor al eliminar usuario',
-      error: error.message 
-    });
+    res.status(500).json({ message: 'Error al eliminar usuario', error: error.message });
   }
 };

@@ -214,6 +214,25 @@ const ProgramacionProfesores = () => {
           .filter(Boolean)
       : []
 
+  // Agregar estas funciones auxiliares al inicio del archivo
+const ordenDias = {
+  'L': 1,
+  'M': 2,
+  'X': 3,
+  'J': 4,
+  'V': 5,
+  'S': 6,
+  'D': 7
+};
+
+// Función para convertir hora militar a formato 12 horas
+const convertTo12Hour = (time24) => {
+  const [hours, minutes] = time24.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const hours12 = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours;
+  return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`;
+};
+
   const columns = [
     {
       id: "profesor",
@@ -229,55 +248,55 @@ const ProgramacionProfesores = () => {
       id: "dias",
       label: "Días Disponibles",
       render: (dias) => {
-        // Detectar patrones comunes
-        const allDays = ["L", "M", "X", "J", "V", "S", "D"]
-        const weekdays = ["L", "M", "X", "J", "V"]
-        const weekend = ["S", "D"]
-        const mondayToSaturday = ["L", "M", "X", "J", "V", "S"]
+        // Ordenar días según el orden definido
+        const sortedDias = [...(dias || [])].sort((a, b) => ordenDias[a] - ordenDias[b]);
 
-        const sortedDias = [...(dias || [])].sort()
+        // Detectar patrones comunes
+        const allDays = ["L", "M", "X", "J", "V", "S", "D"];
+        const weekdays = ["L", "M", "X", "J", "V"];
+        const weekend = ["S", "D"];
+        const mondayToSaturday = ["L", "M", "X", "J", "V", "S"];
 
         // Si son todos los días
         if (sortedDias.length === 7 && sortedDias.every((d, i) => d === allDays[i])) {
           return (
-            <Chip label="Todos los días" size="small" color="primary" sx={{ fontSize: "0.75rem", fontWeight: 500 }} />
-          )
+            <Chip label="Todos los días" size="small" color="primary" 
+              sx={{ fontSize: "0.75rem", fontWeight: 500 }} />
+          );
         }
 
         // Si son días de semana
-        if (sortedDias.length === 5 && sortedDias.every((d, i) => d === weekdays[i])) {
-          return <Chip label="Lun - Vie" size="small" color="info" sx={{ fontSize: "0.75rem", fontWeight: 500 }} />
+        if (sortedDias.length === 5 && weekdays.every(d => sortedDias.includes(d))) {
+          return <Chip label="Lun - Vie" size="small" color="info" 
+            sx={{ fontSize: "0.75rem", fontWeight: 500 }} />;
         }
 
         // Si es fin de semana
-        if (sortedDias.length === 2 && sortedDias.every((d, i) => d === weekend[i])) {
+        if (sortedDias.length === 2 && weekend.every(d => sortedDias.includes(d))) {
           return (
-            <Chip label="Fin de semana" size="small" color="secondary" sx={{ fontSize: "0.75rem", fontWeight: 500 }} />
-          )
+            <Chip label="Fin de semana" size="small" color="secondary" 
+              sx={{ fontSize: "0.75rem", fontWeight: 500 }} />
+          );
         }
 
         // Si es lunes a sábado
-        if (sortedDias.length === 6 && sortedDias.every((d, i) => d === mondayToSaturday[i])) {
-          return <Chip label="Lun - Sáb" size="small" color="info" sx={{ fontSize: "0.75rem", fontWeight: 500 }} />
+        if (sortedDias.length === 6 && mondayToSaturday.every(d => sortedDias.includes(d))) {
+          return <Chip label="Lun - Sáb" size="small" color="info" 
+            sx={{ fontSize: "0.75rem", fontWeight: 500 }} />;
         }
 
-        // Para otros casos, mostrar chips individuales organizados en 2 filas (4 arriba, 3 abajo)
+        // Para otros casos, mostrar chips individuales en orden
         return (
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0.5 }}>
-            {/* Primera fila - máximo 4 días */}
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, justifyContent: "center" }}>
-              {dias?.slice(0, 4).map((d) => (
-                <Chip key={d} label={dayNames[d] || d} size="small" color="primary" sx={{ fontSize: "0.75rem" }} />
-              ))}
-            </Box>
-            {/* Segunda fila - días restantes */}
-            {dias?.length > 4 && (
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, justifyContent: "center" }}>
-                {dias?.slice(4).map((d) => (
-                  <Chip key={d} label={dayNames[d] || d} size="small" color="primary" sx={{ fontSize: "0.75rem" }} />
-                ))}
-              </Box>
-            )}
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, justifyContent: "center" }}>
+            {sortedDias.map((d) => (
+              <Chip 
+                key={d} 
+                label={dayNames[d]} 
+                size="small" 
+                color="primary" 
+                sx={{ fontSize: "0.75rem" }} 
+              />
+            ))}
           </Box>
         )
       },
@@ -289,7 +308,7 @@ const ProgramacionProfesores = () => {
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, justifyContent: "center" }}>
           <TimeIcon sx={{ fontSize: 14, color: "text.secondary" }} />
           <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {v}
+            {convertTo12Hour(v)}
           </Typography>
         </Box>
       ),
@@ -301,7 +320,7 @@ const ProgramacionProfesores = () => {
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, justifyContent: "center" }}>
           <TimeIcon sx={{ fontSize: 14, color: "text.secondary" }} />
           <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {v}
+            {convertTo12Hour(v)}
           </Typography>
         </Box>
       ),

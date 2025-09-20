@@ -307,12 +307,13 @@ const VentaMatriculas = () => {
       console.log("Matricula:", JSON.stringify(matricula, null, 2))
       console.log("Pago:", JSON.stringify(pago, null, 2))
       console.log("Curso:", JSON.stringify(curso, null, 2))
+      console.log("Cliente es beneficiario:", clienteEsBeneficiario)
       console.log("=====================================")
 
       let beneficiarioId = null
       let clienteId = null
 
-      // 1. Manejo de beneficiarios y clientes (código existente...)
+      // 1. Manejo de beneficiarios y clientes
       if (isEditing && selectedVenta?.beneficiarioObj?._id) {
         beneficiarioId = selectedVenta.beneficiarioObj._id
 
@@ -328,10 +329,10 @@ const VentaMatriculas = () => {
           estado: beneficiario.estado,
         })
       } else {
-        // Lógica de creación de clientes y beneficiarios (código existente...)
-        let clienteExistente = null
+        // Step 1: Handle CLIENT creation (when client is not the beneficiary)
         if (!clienteEsBeneficiario) {
-          clienteExistente = clientes.find(
+          // Check if client already exists
+          const clienteExistente = clientes.find(
             (c) =>
               c.numero_de_documento === cliente.numeroDocumento &&
               !ventasOriginales.some((venta) => {
@@ -348,6 +349,38 @@ const VentaMatriculas = () => {
           if (clienteExistente) {
             clienteId = clienteExistente._id
           } else {
+            // Create USER for CLIENT
+            const usuarioClienteResponse = await axios.post(`${API_BASE_URL}/usuarios`, {
+              nombre: cliente.nombre,
+              apellido: cliente.apellido,
+              correo: cliente.correo || `${cliente.numeroDocumento}@cliente.com`, // Default email if not provided
+              contrasena: cliente.contrasena || "123456", // Default password if not provided
+              documento: cliente.numeroDocumento,
+              tipo_de_documento: cliente.tipoDocumento,
+              telefono: cliente.telefono,
+              estado: true,
+            })
+            const usuarioClienteData = usuarioClienteResponse?.data || {}
+            const usuarioClienteId = (usuarioClienteData.usuario && usuarioClienteData.usuario._id) || usuarioClienteData._id
+            if (!usuarioClienteId) {
+              console.error("No se pudo obtener el ID del usuario cliente desde la respuesta:", usuarioClienteData)
+              throw new Error("No se pudo obtener el ID del usuario cliente")
+            }
+            // Create USUARIO_HAS_ROL for CLIENT
+            const rolesResponse = await axios.get(`${API_BASE_URL}/roles`)
+            const roles = Array.isArray(rolesResponse.data.roles) ? rolesResponse.data.roles : rolesResponse.data
+            const clienteRol = roles.find((rol) => rol.nombre.toLowerCase() === "cliente")
+            if (!clienteRol) throw new Error('Rol "Cliente" no encontrado')
+
+            const usuarioHasRolClienteResponse = await axios.post(`${API_BASE_URL}/usuarios_has_rol`, {
+              usuarioId: usuarioClienteId,
+              rolId: clienteRol._id,
+            })
+            const usuarioHasRolClienteId = Array.isArray(usuarioHasRolClienteResponse.data)
+              ? usuarioHasRolClienteResponse.data[0]._id
+              : usuarioHasRolClienteResponse.data._id
+
+            // Create BENEFICIARIO record for CLIENT
             const clienteResponse = await axios.post(`${API_BASE_URL}/beneficiarios`, {
               nombre: cliente.nombre,
               apellido: cliente.apellido,
@@ -356,13 +389,16 @@ const VentaMatriculas = () => {
               telefono: cliente.telefono,
               direccion: cliente.direccion,
               fechaDeNacimiento: cliente.fechaNacimiento,
+              correo: cliente.correo || `${cliente.numeroDocumento}@cliente.com`,
               estado: cliente.estado,
+              usuario_has_rolId: usuarioHasRolClienteId,
               clienteId: "cliente",
             })
             clienteId = clienteResponse.data._id
           }
         }
 
+        // Step 2: Handle BENEFICIARY creation
         const beneficiarioExistente = beneficiarios.find(
           (b) =>
             b.numero_de_documento === beneficiario.numeroDocumento &&
@@ -378,91 +414,82 @@ const VentaMatriculas = () => {
         if (beneficiarioExistente) {
           beneficiarioId = beneficiarioExistente._id
 
-          if (clienteEsBeneficiario) {
-            await axios.put(`${API_BASE_URL}/beneficiarios/${beneficiarioId}`, {
-              ...beneficiarioExistente,
-              clienteId: beneficiarioId,
-            })
-          } else if (clienteId) {
-            await axios.put(`${API_BASE_URL}/beneficiarios/${beneficiarioId}`, {
-              ...beneficiarioExistente,
-              clienteId: clienteId,
-            })
-          }
+          // Update existing beneficiary with correct clienteId
+          const updateClienteId = clienteEsBeneficiario ? beneficiarioId : clienteId
+          await axios.put(`${API_BASE_URL}/beneficiarios/${beneficiarioId}`, {
+            ...beneficiarioExistente,
+            clienteId: updateClienteId,
+          })
         } else {
-          // Crear nuevo usuario y beneficiario (código existente...)
-          let usuarioId = null
-          let usuarioHasRolId = null
+          // Create USER for BENEFICIARY
+          const usuarioBeneficiarioResponse = await axios.post(`${API_BASE_URL}/usuarios`, {
+            nombre: usuarioBeneficiario.nombre,
+            apellido: usuarioBeneficiario.apellido,
+            correo: usuarioBeneficiario.email,
+            contrasena: usuarioBeneficiario.contrasena,
+            documento: usuarioBeneficiario.documento,
+            tipo_de_documento: beneficiario.tipoDocumento,
+            telefono: beneficiario.telefono || usuarioBeneficiario.telefono,
+            estado: true,
+          })
+          const usuarioBeneficiarioData = usuarioBeneficiarioResponse?.data || {}
+          const usuarioBeneficiarioId = (usuarioBeneficiarioData.usuario && usuarioBeneficiarioData.usuario._id) || usuarioBeneficiarioData._id
+          if (!usuarioBeneficiarioId) {
+            console.error("No se pudo obtener el ID del usuario beneficiario desde la respuesta:", usuarioBeneficiarioData)
+            throw new Error("No se pudo obtener el ID del usuario beneficiario")
+          }
+          // Create USUARIO_HAS_ROL for BENEFICIARY
+          const rolesResponse = await axios.get(`${API_BASE_URL}/roles`)
+          const roles = Array.isArray(rolesResponse.data.roles) ? rolesResponse.data.roles : rolesResponse.data
+          const beneficiarioRol = roles.find((rol) => rol.nombre.toLowerCase() === "beneficiario")
+          if (!beneficiarioRol) throw new Error('Rol "Beneficiario" no encontrado')
 
+          const usuarioHasRolBeneficiarioResponse = await axios.post(`${API_BASE_URL}/usuarios_has_rol`, {
+            usuarioId: usuarioBeneficiarioId,
+            rolId: beneficiarioRol._id,
+          })
+          const usuarioHasRolBeneficiarioId = Array.isArray(usuarioHasRolBeneficiarioResponse.data)
+            ? usuarioHasRolBeneficiarioResponse.data[0]._id
+            : usuarioHasRolBeneficiarioResponse.data._id
+
+          // Create BENEFICIARIO record
+          const beneficiarioPayload = {
+            nombre: beneficiario.nombre,
+            apellido: beneficiario.apellido,
+            tipo_de_documento: beneficiario.tipoDocumento,
+            numero_de_documento: beneficiario.numeroDocumento,
+            telefono: beneficiario.telefono,
+            direccion: beneficiario.direccion,
+            fechaDeNacimiento: beneficiario.fechaNacimiento,
+            correo: beneficiario.correo,
+            estado: beneficiario.estado,
+            usuario_has_rolId: usuarioHasRolBeneficiarioId,
+            clienteId: clienteEsBeneficiario ? "cliente" : clienteId,
+          }
+
+          const beneficiarioResponse = await axios.post(`${API_BASE_URL}/beneficiarios`, beneficiarioPayload)
+          beneficiarioId = beneficiarioResponse.data._id
+
+          // Send welcome email ONLY when creating beneficiary from form
           try {
-            const usuarioResponse = await axios.post(`${API_BASE_URL}/usuarios`, {
+            await axios.post(`${API_BASE_URL}/email/welcome`, {
+              email: usuarioBeneficiario.email,
               nombre: usuarioBeneficiario.nombre,
               apellido: usuarioBeneficiario.apellido,
-              correo: usuarioBeneficiario.email,
-              contrasena: usuarioBeneficiario.contrasena,
-              documento: usuarioBeneficiario.documento,
-              tipo_de_documento: beneficiario.tipoDocumento,
-              telefono: beneficiario.telefono || usuarioBeneficiario.telefono,
-              rol: "usuario",
-              estado: true,
+              username: usuarioBeneficiario.email,
+              password: usuarioBeneficiario.contrasena,
             })
-            usuarioId = usuarioResponse.data._id
+            console.log("Correo de bienvenida enviado correctamente")
+          } catch (emailError) {
+            console.error("Error al enviar correo de bienvenida:", emailError)
+            // Continue flow even if email fails
+          }
 
-            const rolesResponse = await axios.get(`${API_BASE_URL}/roles`)
-            const roles = Array.isArray(rolesResponse.data.roles) ? rolesResponse.data.roles : rolesResponse.data
-            const beneficiarioRol = roles.find((rol) => rol.nombre.toLowerCase() === "beneficiario")
-            if (!beneficiarioRol) throw new Error('Rol "Beneficiario" no encontrado')
-
-            const usuarioHasRolResponse = await axios.post(`${API_BASE_URL}/usuarios_has_rol`, {
-              usuarioId: usuarioId,
-              rolId: beneficiarioRol._id,
+          // Update clienteId if cliente es beneficiario
+          if (clienteEsBeneficiario) {
+            await axios.put(`${API_BASE_URL}/beneficiarios/${beneficiarioId}`, {
+              clienteId: beneficiarioId,
             })
-            usuarioHasRolId = Array.isArray(usuarioHasRolResponse.data)
-              ? usuarioHasRolResponse.data[0]._id
-              : usuarioHasRolResponse.data._id
-
-            const beneficiarioPayload = {
-              nombre: beneficiario.nombre,
-              apellido: beneficiario.apellido,
-              tipo_de_documento: beneficiario.tipoDocumento,
-              numero_de_documento: beneficiario.numeroDocumento,
-              telefono: beneficiario.telefono,
-              direccion: beneficiario.direccion,
-              fechaDeNacimiento: beneficiario.fechaNacimiento,
-              correo: beneficiario.correo,
-              estado: beneficiario.estado,
-              usuario_has_rolId: usuarioHasRolId,
-              clienteId: clienteEsBeneficiario ? "cliente" : clienteId,
-            }
-
-            const beneficiarioResponse = await axios.post(`${API_BASE_URL}/beneficiarios`, beneficiarioPayload)
-            beneficiarioId = beneficiarioResponse.data._id
-
-            // Enviar correo de bienvenida SOLO al crear beneficiario desde el form
-            try {
-              await axios.post(`${API_BASE_URL}/email/welcome`, {
-                email: usuarioBeneficiario.email,
-                nombre: usuarioBeneficiario.nombre,
-                apellido: usuarioBeneficiario.apellido,
-                username: usuarioBeneficiario.email,
-                password: usuarioBeneficiario.contrasena,
-              })
-              console.log('Correo de bienvenida enviado correctamente')
-            } catch (emailError) {
-              console.error('Error al enviar correo de bienvenida:', emailError)
-              // Continuar flujo aunque falle el envío del correo
-            }
-
-            if (clienteEsBeneficiario) {
-              await axios.put(`${API_BASE_URL}/beneficiarios/${beneficiarioId}`, {
-                clienteId: beneficiarioId,
-              })
-            }
-          } catch (error) {
-            console.error("Error al crear usuario/beneficiario:", error.response?.data)
-            throw new Error(
-              "Error al crear el usuario/beneficiario: " + (error.response?.data?.message || "Error desconocido"),
-            )
           }
         }
       }
@@ -587,6 +614,7 @@ const VentaMatriculas = () => {
         console.log("✅ Venta de curso creada:", cursoVentaResponse.data._id)
       }
 
+      // Dentro de handleSubmit, al finalizar el flujo (cerca de tu bloque 600-650)
       await fetchBeneficiarios()
       await fetchMatriculas()
       handleCloseForm()

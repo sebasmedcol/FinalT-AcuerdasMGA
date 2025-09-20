@@ -47,6 +47,14 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useContext } from "react";
 import { ThemeContext } from "../../../shared/contexts/ThemeContext";
 
+// Función para convertir hora de 24h a 12h con AM/PM
+const formatTo12Hour = (time24) => {
+  const [hours, minutes] = time24.split(':').map(Number)
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const hours12 = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours
+  return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`
+}
+
 // Días de la semana INCLUYENDO DOMINGO
 const diasSemana = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 const diasCodigo = {
@@ -360,10 +368,11 @@ export const ClassSchedulerModal = ({ isOpen, onClose, onSubmit, editMode = fals
       const diaNombre = codigoDias[dia]
       const inicioMinutos = convertirAMinutos(horaInicio)
       const finMinutos = convertirAMinutos(horaFin)
-      for (let minutos = inicioMinutos; minutos < finMinutos; minutos += 60) {
+      // Cambiar el incremento de 60 minutos (1 hora) a 45 minutos
+      for (let minutos = inicioMinutos; minutos < finMinutos; minutos += 45) {
         const horaInicioSlot = convertirAHora(minutos)
-        const horaFinSlot = convertirAHora(minutos + 60)
-        if (minutos + 60 <= finMinutos) {
+        const horaFinSlot = convertirAHora(minutos + 45)
+        if (minutos + 45 <= finMinutos) {
           const key = `${dia}-${horaInicioSlot}-${horaFinSlot}`
           const ocupacion = ocupacionPorSlot[key] || { profesores: new Set(), aulas: new Set() }
           // Buscar si el profesor tiene clase cancelada en este slot
@@ -871,14 +880,14 @@ export const ClassSchedulerModal = ({ isOpen, onClose, onSubmit, editMode = fals
                                 variant="body2"
                                 sx={{ fontWeight: 600, color: "#0455a2", fontSize: "0.8rem" }}
                               >
-                                {horaInicio}
+                                {formatTo12Hour(horaInicio)}
                               </Typography>
                               <Typography
                                 variant="caption"
                                 color="text.secondary"
                                 sx={{ fontWeight: 500, fontSize: "0.7rem" }}
                               >
-                                {horaFin}
+                                {formatTo12Hour(horaFin)}
                               </Typography>
                             </Box>
                           </Box>
@@ -1108,7 +1117,7 @@ export const ClassSchedulerModal = ({ isOpen, onClose, onSubmit, editMode = fals
                       📅 Horario seleccionado
                     </Typography>
                     <Chip
-                      label={`${codigoDias[selectedSlot.dia]} ${selectedSlot.horaInicio} - ${selectedSlot.horaFin}`}
+                      label={`${codigoDias[selectedSlot.dia]} ${formatTo12Hour(selectedSlot.horaInicio)} - ${formatTo12Hour(selectedSlot.horaFin)}`}
                       color="primary"
                       sx={{ fontWeight: 500 }}
                     />

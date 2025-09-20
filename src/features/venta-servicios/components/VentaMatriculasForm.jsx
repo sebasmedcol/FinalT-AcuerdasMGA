@@ -1,6 +1,5 @@
 "use client"
 
-
 import { useState, useEffect } from "react"
 import {
   Dialog,
@@ -41,7 +40,6 @@ import {
   PersonAdd as PersonAddIcon,
 } from "@mui/icons-material"
 
-
 export const VentaMatriculasForm = ({
   open,
   onClose,
@@ -64,7 +62,6 @@ export const VentaMatriculasForm = ({
   const [selectedBeneficiario, setSelectedBeneficiario] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-
   // Definir los pasos del formulario - Matrícula siempre primero
   const getSteps = () => {
     if (showCreateForm) {
@@ -74,9 +71,7 @@ export const VentaMatriculasForm = ({
     }
   }
 
-
   const steps = getSteps()
-
 
   // Estados para los datos del formulario
   const [clienteData, setClienteData] = useState({
@@ -89,9 +84,11 @@ export const VentaMatriculasForm = ({
     age: "",
     direccion: "",
     telefono: "",
+    correo: "",
+    password: "",
+    confirmPassword: "",
     estado: true,
   })
-
 
   const [beneficiarioData, setBeneficiarioData] = useState({
     id: null,
@@ -109,7 +106,6 @@ export const VentaMatriculasForm = ({
     confirmPassword: "",
   })
 
-
   const [matriculaData, setMatriculaData] = useState({
     id: null,
     cliente: "",
@@ -124,7 +120,6 @@ export const VentaMatriculasForm = ({
     estado: "vigente",
   })
 
-
   const [cursoData, setCursoData] = useState({
     id: null,
     curso: "",
@@ -136,14 +131,12 @@ export const VentaMatriculasForm = ({
     ciclo: "",
   })
 
-
   const [pagoData, setPagoData] = useState({
     fechaPago: "",
     metodoPago: "Efectivo",
     valor_total: "0",
     numeroTransaccion: "",
   })
-
 
   // Estados para búsqueda y filtrado
   const [clienteSearchTerm, setClienteSearchTerm] = useState("")
@@ -159,7 +152,6 @@ export const VentaMatriculasForm = ({
   const [showClienteResults, setShowClienteResults] = useState(false)
   const [showBeneficiarioResults, setShowBeneficiarioResults] = useState(false)
 
-
   const tiposDocumento = [
     { value: "CC", label: "Cédula de Ciudadanía (CC)" },
     { value: "TI", label: "Tarjeta de Identidad (TI)" },
@@ -169,12 +161,10 @@ export const VentaMatriculasForm = ({
     { value: "NIT", label: "NIT" },
   ]
 
-
   // Utilidades de validación y sanitización
   const toDigits10 = (v) => (v ?? "").toString().replace(/\D/g, "").slice(0, 10)
   const isTenDigits = (v) => (v ?? "").toString().length === 10
-  const isValidEmail = (email) =>
-    /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test((email ?? "").toString())
+  const isValidEmail = (email) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test((email ?? "").toString())
   const isValidBirthDate = (value) => {
     if (!value) return true
     const date = new Date(value)
@@ -187,7 +177,6 @@ export const VentaMatriculasForm = ({
     lower: /[a-z]/.test(value ?? ""),
     number: /[0-9]/.test(value ?? ""),
   })
-
 
   // Helper: verificar si un beneficiario tiene una matrícula vigente
   const hasActiveMatricula = (beneficiarioId) => {
@@ -212,7 +201,6 @@ export const VentaMatriculasForm = ({
     })
   }
 
-
   // Filtrar beneficiarios disponibles (sin "cliente" en clienteId y sin matrícula activa)
   const getBeneficiariosDisponibles = () => {
     return beneficiarios.filter((beneficiario) => {
@@ -222,19 +210,16 @@ export const VentaMatriculasForm = ({
         return false
       }
 
-
       // Excluir los que ya tienen matrícula activa (vigente por estado y fecha)
       return !hasActiveMatricula(beneficiario._id)
     })
   }
-
 
   // Función para capitalizar la primera letra
   const capitalizeFirstLetter = (string) => {
     if (!string) return ""
     return string.charAt(0).toUpperCase() + string.slice(1).toLowerCase()
   }
-
 
   // Función para formatear fechas
   const formatDateInput = (date) => {
@@ -247,7 +232,6 @@ export const VentaMatriculasForm = ({
     }
   }
 
-
   // Función para calcular edad
   const calculateAge = (birthDate) => {
     if (!birthDate) return ""
@@ -256,13 +240,11 @@ export const VentaMatriculasForm = ({
     let age = today.getFullYear() - birth.getFullYear()
     const monthDiff = today.getMonth() - birth.getMonth()
 
-
     if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
       age--
     }
     return age
   }
-
 
   // Función para cargar datos del beneficiario seleccionado
   const handleBeneficiarioSelection = (beneficiario) => {
@@ -271,9 +253,7 @@ export const VentaMatriculasForm = ({
       return
     }
 
-
     setSelectedBeneficiario(beneficiario)
-
 
     // Cargar datos del beneficiario
     setBeneficiarioData({
@@ -292,11 +272,9 @@ export const VentaMatriculasForm = ({
       confirmPassword: "",
     })
 
-
     // Determinar si es cliente-beneficiario o buscar el cliente
     const clienteIdStr = String(beneficiario.clienteId || "")
     const beneficiarioIdStr = String(beneficiario._id)
-
 
     if (clienteIdStr === beneficiarioIdStr) {
       // Es cliente-beneficiario (su propio cliente)
@@ -333,7 +311,6 @@ export const VentaMatriculasForm = ({
       }
     }
 
-
     // Al final de la función handleBeneficiarioSelection, después de todo el código existente, agregar:
     // Actualizar datos de matrícula con los nombres
     const clienteReal = beneficiarios.find((b) => String(b._id) === clienteIdStr)
@@ -347,7 +324,6 @@ export const VentaMatriculasForm = ({
       beneficiario: `${beneficiario.nombre} ${beneficiario.apellido}`,
     }))
   }
-
 
   // CORREGIR: Efecto para manejar el checkbox de cliente es beneficiario
   useEffect(() => {
@@ -366,28 +342,23 @@ export const VentaMatriculasForm = ({
     // Esto permite mantener la información del beneficiario cuando son personas diferentes
   }, [clienteEsBeneficiario, clienteData, showCreateForm])
 
-
   // Inicializar datos si estamos editando
   useEffect(() => {
     if (open) {
       console.log("Modal abierto, isEditing:", isEditing, "initialData:", initialData)
 
-
       // SIEMPRE reiniciar primero cuando se abre el modal
       resetFormData()
-
 
       // Solo cargar datos si estamos editando Y tenemos initialData
       if (isEditing && initialData) {
         console.log("Cargando datos para edición:", initialData)
-
 
         // Verificar que tenemos los datos necesarios para edición
         if (!initialData || (!initialData.beneficiarioObj && !initialData._original)) {
           console.warn("No se encontraron datos del beneficiario para editar")
           return
         }
-
 
         // Mapear datos del beneficiario
         let beneficiario = initialData.beneficiarioObj
@@ -397,12 +368,10 @@ export const VentaMatriculasForm = ({
           console.log("Beneficiario encontrado por ID:", beneficiario)
         }
 
-
         if (beneficiario) {
           // En modo edición, saltar el paso de selección
           setActiveStep(1)
           handleBeneficiarioSelection(beneficiario)
-
 
           // Mapear datos de la matrícula
           if (initialData && initialData._original) {
@@ -427,14 +396,12 @@ export const VentaMatriculasForm = ({
           console.error("No se pudo encontrar el beneficiario para editar")
         }
 
-
         console.log("Datos cargados completamente para edición")
       } else {
         console.log("Modo creación - formulario reiniciado")
       }
     }
   }, [open, isEditing, initialData, beneficiarios])
-
 
   // Resetear formulario
   const resetFormData = () => {
@@ -450,7 +417,6 @@ export const VentaMatriculasForm = ({
       telefono: "",
       estado: true,
     })
-
 
     setBeneficiarioData({
       id: null,
@@ -468,7 +434,6 @@ export const VentaMatriculasForm = ({
       confirmPassword: "",
     })
 
-
     setMatriculaData({
       id: null,
       cliente: "",
@@ -483,7 +448,6 @@ export const VentaMatriculasForm = ({
       estado: "vigente",
     })
 
-
     setCursoData({
       id: null,
       curso: "",
@@ -494,14 +458,12 @@ export const VentaMatriculasForm = ({
       estado: "debe",
     })
 
-
     setPagoData({
       fechaPago: "",
       metodoPago: "Efectivo",
       valor_total: "0",
       numeroTransaccion: "",
     })
-
 
     setClienteSearchTerm("")
     setBeneficiarioSearchTerm("")
@@ -520,10 +482,8 @@ export const VentaMatriculasForm = ({
     setSelectedBeneficiario(null)
   }
 
-
   const handleNext = () => {
     let isValid = true
-
 
     // Determinar qué estamos validando basado en showCreateForm y activeStep
     if (showCreateForm) {
@@ -552,13 +512,25 @@ export const VentaMatriculasForm = ({
             const doc = toDigits10(clienteData.numeroDocumento)
             const tel = toDigits10(clienteData.telefono)
             if (!isTenDigits(doc)) {
-              setAlertMessage({ show: true, message: "El N° de documento del cliente debe tener exactamente 10 dígitos", severity: "error" })
+              setAlertMessage({
+                show: true,
+                message: "El N° de documento del cliente debe tener exactamente 10 dígitos",
+                severity: "error",
+              })
               isValid = false
             } else if (tel && !isTenDigits(tel)) {
-              setAlertMessage({ show: true, message: "El teléfono del cliente debe tener exactamente 10 dígitos", severity: "error" })
+              setAlertMessage({
+                show: true,
+                message: "El teléfono del cliente debe tener exactamente 10 dígitos",
+                severity: "error",
+              })
               isValid = false
             } else if (!isValidBirthDate(clienteData.fechaNacimiento)) {
-              setAlertMessage({ show: true, message: "La fecha de nacimiento del cliente no puede ser del año actual o futuro", severity: "error" })
+              setAlertMessage({
+                show: true,
+                message: "La fecha de nacimiento del cliente no puede ser del año actual o futuro",
+                severity: "error",
+              })
               isValid = false
             }
           }
@@ -601,13 +573,25 @@ export const VentaMatriculasForm = ({
             const bdoc = toDigits10(beneficiarioData.numeroDocumento)
             const btel = toDigits10(beneficiarioData.telefono)
             if (!isTenDigits(bdoc)) {
-              setAlertMessage({ show: true, message: "El N° de documento del beneficiario debe tener exactamente 10 dígitos", severity: "error" })
+              setAlertMessage({
+                show: true,
+                message: "El N° de documento del beneficiario debe tener exactamente 10 dígitos",
+                severity: "error",
+              })
               isValid = false
             } else if (btel && !isTenDigits(btel)) {
-              setAlertMessage({ show: true, message: "El teléfono del beneficiario debe tener exactamente 10 dígitos", severity: "error" })
+              setAlertMessage({
+                show: true,
+                message: "El teléfono del beneficiario debe tener exactamente 10 dígitos",
+                severity: "error",
+              })
               isValid = false
             } else if (!isValidBirthDate(beneficiarioData.fechaNacimiento)) {
-              setAlertMessage({ show: true, message: "La fecha de nacimiento del beneficiario no puede ser del año actual o futuro", severity: "error" })
+              setAlertMessage({
+                show: true,
+                message: "La fecha de nacimiento del beneficiario no puede ser del año actual o futuro",
+                severity: "error",
+              })
               isValid = false
             } else if (!isEditing && !isValidEmail(beneficiarioData.correo)) {
               setAlertMessage({ show: true, message: "Debe ingresar un correo electrónico válido", severity: "error" })
@@ -615,7 +599,11 @@ export const VentaMatriculasForm = ({
             } else if (!isEditing) {
               const checks = passwordChecks(beneficiarioData.password)
               if (!checks.length || !checks.upper || !checks.lower || !checks.number) {
-                setAlertMessage({ show: true, message: "La contraseña debe tener mínimo 8 caracteres e incluir mayúscula, minúscula y número", severity: "error" })
+                setAlertMessage({
+                  show: true,
+                  message: "La contraseña debe tener mínimo 8 caracteres e incluir mayúscula, minúscula y número",
+                  severity: "error",
+                })
                 isValid = false
               }
             }
@@ -645,13 +633,11 @@ export const VentaMatriculasForm = ({
       }
     }
 
-
     if (isValid) {
       setActiveStep((prevStep) => prevStep + 1)
       setTransition("slideLeft")
       setAlertMessage({ show: false, message: "", severity: "info" })
     }
-
 
     // Actualizar datos de matrícula cuando sea necesario
     if (isValid && ((showCreateForm && activeStep === 1) || (!showCreateForm && activeStep === 0))) {
@@ -663,19 +649,16 @@ export const VentaMatriculasForm = ({
     }
   }
 
-
   const handleBack = () => {
     setTransition("slideRight")
     setActiveStep((prev) => prev - 1)
   }
-
 
   // Filtrar clientes mientras se escribe
   const handleClienteSearch = (searchTerm) => {
     setClienteSearchTerm(searchTerm)
     setClienteCreated(false)
     setClienteLoading(true)
-
 
     if (searchTerm.trim() === "") {
       setFilteredClientes([])
@@ -685,10 +668,8 @@ export const VentaMatriculasForm = ({
       return
     }
 
-
     setTimeout(() => {
       const searchTermLower = searchTerm.toLowerCase()
-
 
       // Filtrar clientes que coincidan con la búsqueda
       let matches = clientes.filter(
@@ -698,7 +679,6 @@ export const VentaMatriculasForm = ({
           cliente.numero_de_documento.includes(searchTerm),
       )
 
-
       // Filtrar clientes que NO tengan matrícula activa
       matches = matches.filter((cliente) => {
         const tieneMatriculaActiva = ventasOriginales.some((venta) => {
@@ -706,35 +686,28 @@ export const VentaMatriculasForm = ({
             return false
           }
 
-
           const beneficiarioVenta = beneficiarios.find((b) => String(b._id) === String(venta._original.beneficiarioId))
           if (!beneficiarioVenta) return false
-
 
           const clienteIdStr = String(beneficiarioVenta.clienteId)
           const clienteIdActual = String(cliente._id)
           const beneficiarioIdStr = String(beneficiarioVenta._id)
-
 
           // Cliente es beneficiario (clienteId === _id del beneficiario)
           if (clienteIdStr === beneficiarioIdStr && clienteIdActual === beneficiarioIdStr) {
             return true
           }
 
-
           // Cliente es diferente del beneficiario
           if (clienteIdStr !== beneficiarioIdStr && clienteIdStr === clienteIdActual) {
             return true
           }
 
-
           return false
         })
 
-
         return !tieneMatriculaActiva
       })
-
 
       setFilteredClientes(matches)
       setClienteNotFound(matches.length === 0)
@@ -743,13 +716,11 @@ export const VentaMatriculasForm = ({
     }, 300)
   }
 
-
   // Filtrar beneficiarios mientras se escribe
   const handleBeneficiarioSearch = (searchTerm) => {
     setBeneficiarioSearchTerm(searchTerm)
     setBeneficiarioCreated(false)
     setBeneficiarioLoading(true)
-
 
     if (searchTerm.trim() === "") {
       setFilteredBeneficiarios([])
@@ -759,10 +730,8 @@ export const VentaMatriculasForm = ({
       return
     }
 
-
     setTimeout(() => {
       const searchTermLower = searchTerm.toLowerCase()
-
 
       // Filtrar beneficiarios que coincidan con la búsqueda
       let matches = beneficiarios.filter(
@@ -772,10 +741,8 @@ export const VentaMatriculasForm = ({
           beneficiario.numero_de_documento.includes(searchTerm),
       )
 
-
       // Filtrar beneficiarios que NO tengan matrícula activa
       matches = matches.filter((beneficiario) => !hasActiveMatricula(beneficiario._id))
-
 
       setFilteredBeneficiarios(matches)
       setBeneficiarioNotFound(matches.length === 0)
@@ -783,7 +750,6 @@ export const VentaMatriculasForm = ({
       setBeneficiarioLoading(false)
     }, 300)
   }
-
 
   // Seleccionar cliente de la lista
   const handleSelectCliente = (cliente) => {
@@ -805,7 +771,6 @@ export const VentaMatriculasForm = ({
     setClienteSearchTerm(`${cliente.nombre} ${cliente.apellido}`)
     setClienteCreated(true)
   }
-
 
   // Seleccionar beneficiario de la lista
   const handleSelectBeneficiario = (beneficiario) => {
@@ -833,10 +798,8 @@ export const VentaMatriculasForm = ({
     setBeneficiarioCreated(true)
   }
 
-
   // Solo cursos activos
   const cursosActivos = cursosDisponibles.filter((c) => c.estado)
-
 
   // Calcular valor final con descuento
   useEffect(() => {
@@ -849,7 +812,6 @@ export const VentaMatriculasForm = ({
         valorFinal: valorFinal >= 0 ? valorFinal.toString() : "0",
       }))
 
-
       // Actualizar valor del pago
       setPagoData((prev) => ({
         ...prev,
@@ -857,7 +819,6 @@ export const VentaMatriculasForm = ({
       }))
     }
   }, [matriculaData.valor, matriculaData.descuento])
-
 
   // Actualizar edad al cambiar fecha de nacimiento
   useEffect(() => {
@@ -867,7 +828,6 @@ export const VentaMatriculasForm = ({
     }
   }, [clienteData.fechaNacimiento])
 
-
   useEffect(() => {
     if (beneficiarioData.fechaNacimiento && beneficiarioData.fechaNacimiento.trim() !== "") {
       const edad = calculateAge(beneficiarioData.fechaNacimiento)
@@ -875,14 +835,12 @@ export const VentaMatriculasForm = ({
     }
   }, [beneficiarioData.fechaNacimiento])
 
-
   // Agregar después de la línea donde se define showCreateForm
   useEffect(() => {
     if (showCreateForm) {
       setActiveStep(0) // Reiniciar al primer paso cuando se activa el modo creación
     }
   }, [showCreateForm])
-
 
   // Reemplazar el useEffect que establece las fechas por defecto:
   // Establecer fechas por defecto cuando se llega al paso de matrícula
@@ -901,7 +859,6 @@ export const VentaMatriculasForm = ({
         fechaFin: fechaFin,
       }))
 
-
       // También establecer fecha de pago como hoy
       setPagoData((prev) => ({
         ...prev,
@@ -910,268 +867,345 @@ export const VentaMatriculasForm = ({
     }
   }, [activeStep, isEditing, matriculaData.fechaInicio])
 
-
   // Manejar envío del formulario
-const handleSubmit = () => {
-  if (isSubmitting) {
-    console.log("Formulario ya está siendo enviado, ignorando...")
-    return
-  }
-  
-  const formSubmitId = Math.random().toString(36).substr(2, 9); // ID único para este submit del formulario
-  console.log(`=== INICIANDO VALIDACIÓN DEL FORMULARIO [${formSubmitId}] ===`)
-  console.log("Timestamp:", new Date().toISOString())
-  console.log("ClienteData:", clienteData)
-  console.log("BeneficiarioData:", beneficiarioData)
-  console.log("MatriculaData:", matriculaData)
-  console.log("PagoData:", pagoData)
-  console.log("ShowCreateForm:", showCreateForm)
-  console.log("IsEditing:", isEditing)
-  
-  setIsSubmitting(true)
-  console.log(`[${formSubmitId}] isSubmitting set to:`, true)
-
-  try {
-    // Validar datos básicos de matrícula
-    if (!matriculaData.fechaInicio || !matriculaData.fechaFin || !matriculaData.matriculaId) {
-      setAlertMessage({
-        show: true,
-        message: "Por favor complete todos los campos obligatorios de la matrícula (fechas y tipo de matrícula)",
-        severity: "error",
-      })
+  const handleSubmit = () => {
+    if (isSubmitting) {
+      console.log("Formulario ya está siendo enviado, ignorando...")
       return
     }
 
-    // Validar datos de pago
-    if (!pagoData.fechaPago || !pagoData.metodoPago) {
-      setAlertMessage({
-        show: true,
-        message: "Por favor complete todos los campos obligatorios del pago (fecha y método de pago)",
-        severity: "error",
-      })
-      return
-    }
+    const formSubmitId = Math.random().toString(36).substr(2, 9) // ID único para este submit del formulario
+    console.log(`=== INICIANDO VALIDACIÓN DEL FORMULARIO [${formSubmitId}] ===`)
+    console.log("Timestamp:", new Date().toISOString())
+    console.log("ClienteData:", clienteData)
+    console.log("BeneficiarioData:", beneficiarioData)
+    console.log("MatriculaData:", matriculaData)
+    console.log("PagoData:", pagoData)
+    console.log("ShowCreateForm:", showCreateForm)
+    console.log("IsEditing:", isEditing)
 
-    // Si estamos en modo creación (showCreateForm = true)
-    if (showCreateForm) {
-      // Validar datos del cliente
-      if (!clienteData.nombre || !clienteData.apellido || !clienteData.tipoDocumento || !clienteData.numeroDocumento) {
+    setIsSubmitting(true)
+    console.log(`[${formSubmitId}] isSubmitting set to:`, true)
+
+    try {
+      // Validar datos básicos de matrícula
+      if (!matriculaData.fechaInicio || !matriculaData.fechaFin || !matriculaData.matriculaId) {
         setAlertMessage({
           show: true,
-          message:
-            "Por favor complete todos los campos obligatorios del cliente (nombre, apellido, tipo y número de documento)",
+          message: "Por favor complete todos los campos obligatorios de la matrícula (fechas y tipo de matrícula)",
           severity: "error",
         })
         return
       }
 
-      // Validaciones estrictas cliente
-      const cDoc = toDigits10(clienteData.numeroDocumento)
-      const cTel = toDigits10(clienteData.telefono)
-      if (!isTenDigits(cDoc)) {
-        setAlertMessage({ show: true, message: "El N° de documento del cliente debe tener exactamente 10 dígitos", severity: "error" })
-        return
-      }
-      if (cTel && !isTenDigits(cTel)) {
-        setAlertMessage({ show: true, message: "El teléfono del cliente debe tener exactamente 10 dígitos", severity: "error" })
-        return
-      }
-      if (!isValidBirthDate(clienteData.fechaNacimiento)) {
-        setAlertMessage({ show: true, message: "La fecha de nacimiento del cliente no puede ser del año actual o futuro", severity: "error" })
-        return
-      }
-
-      // Validar datos del beneficiario
-      if (
-        !beneficiarioData.nombre ||
-        !beneficiarioData.apellido ||
-        !beneficiarioData.tipoDocumento ||
-        !beneficiarioData.numeroDocumento
-      ) {
+      // Validar datos de pago
+      if (!pagoData.fechaPago || !pagoData.metodoPago) {
         setAlertMessage({
           show: true,
-          message:
-            "Por favor complete todos los campos obligatorios del beneficiario (nombre, apellido, tipo y número de documento)",
+          message: "Por favor complete todos los campos obligatorios del pago (fecha y método de pago)",
           severity: "error",
         })
         return
       }
 
-      // Validaciones estrictas beneficiario
-      const bDoc = toDigits10(beneficiarioData.numeroDocumento)
-      const bTel = toDigits10(beneficiarioData.telefono)
-      if (!isTenDigits(bDoc)) {
-        setAlertMessage({ show: true, message: "El N° de documento del beneficiario debe tener exactamente 10 dígitos", severity: "error" })
-        return
-      }
-      if (bTel && !isTenDigits(bTel)) {
-        setAlertMessage({ show: true, message: "El teléfono del beneficiario debe tener exactamente 10 dígitos", severity: "error" })
-        return
-      }
-      if (!isValidBirthDate(beneficiarioData.fechaNacimiento)) {
-        setAlertMessage({ show: true, message: "La fecha de nacimiento del beneficiario no puede ser del año actual o futuro", severity: "error" })
-        return
-      }
-
-      // Validar correo y contraseña SOLO si no estamos editando
-      if (!isEditing) {
-        if (!beneficiarioData.correo || !isValidEmail(beneficiarioData.correo)) {
+      // Si estamos en modo creación (showCreateForm = true)
+      if (showCreateForm) {
+        // Validar datos del cliente
+        if (
+          !clienteData.nombre ||
+          !clienteData.apellido ||
+          !clienteData.tipoDocumento ||
+          !clienteData.numeroDocumento
+        ) {
           setAlertMessage({
             show: true,
-            message: "Por favor ingrese un correo electrónico válido para el beneficiario",
+            message:
+              "Por favor complete todos los campos obligatorios del cliente (nombre, apellido, tipo y número de documento)",
             severity: "error",
           })
           return
         }
 
-        const checks = passwordChecks(beneficiarioData.password)
-        if (!beneficiarioData.password || !checks.length || !checks.upper || !checks.lower || !checks.number) {
+        // Validaciones estrictas cliente
+        const cDoc = toDigits10(clienteData.numeroDocumento)
+        const cTel = toDigits10(clienteData.telefono)
+        if (!isTenDigits(cDoc)) {
           setAlertMessage({
             show: true,
-            message: "La contraseña debe tener mínimo 8 caracteres e incluir mayúscula, minúscula y número",
+            message: "El N° de documento del cliente debe tener exactamente 10 dígitos",
+            severity: "error",
+          })
+          return
+        }
+        if (cTel && !isTenDigits(cTel)) {
+          setAlertMessage({
+            show: true,
+            message: "El teléfono del cliente debe tener exactamente 10 dígitos",
+            severity: "error",
+          })
+          return
+        }
+        if (!isValidBirthDate(clienteData.fechaNacimiento)) {
+          setAlertMessage({
+            show: true,
+            message: "La fecha de nacimiento del cliente no puede ser del año actual o futuro",
             severity: "error",
           })
           return
         }
 
-        if (beneficiarioData.password !== beneficiarioData.confirmPassword) {
+        // Validar datos del beneficiario
+        if (
+          !beneficiarioData.nombre ||
+          !beneficiarioData.apellido ||
+          !beneficiarioData.tipoDocumento ||
+          !beneficiarioData.numeroDocumento
+        ) {
           setAlertMessage({
             show: true,
-            message: "Las contraseñas no coinciden",
+            message:
+              "Por favor complete todos los campos obligatorios del beneficiario (nombre, apellido, tipo y número de documento)",
+            severity: "error",
+          })
+          return
+        }
+
+        // Validaciones estrictas beneficiario
+        const bDoc = toDigits10(beneficiarioData.numeroDocumento)
+        const bTel = toDigits10(beneficiarioData.telefono)
+        if (!isTenDigits(bDoc)) {
+          setAlertMessage({
+            show: true,
+            message: "El N° de documento del beneficiario debe tener exactamente 10 dígitos",
+            severity: "error",
+          })
+          return
+        }
+        if (bTel && !isTenDigits(bTel)) {
+          setAlertMessage({
+            show: true,
+            message: "El teléfono del beneficiario debe tener exactamente 10 dígitos",
+            severity: "error",
+          })
+          return
+        }
+        if (!isValidBirthDate(beneficiarioData.fechaNacimiento)) {
+          setAlertMessage({
+            show: true,
+            message: "La fecha de nacimiento del beneficiario no puede ser del año actual o futuro",
+            severity: "error",
+          })
+          return
+        }
+
+        // Validar correo y contraseña SOLO si no estamos editando
+        if (!isEditing) {
+          if (!beneficiarioData.correo || !isValidEmail(beneficiarioData.correo)) {
+            setAlertMessage({
+              show: true,
+              message: "Por favor ingrese un correo electrónico válido para el beneficiario",
+              severity: "error",
+            })
+            return
+          }
+
+          const checks = passwordChecks(beneficiarioData.password)
+          if (!beneficiarioData.password || !checks.length || !checks.upper || !checks.lower || !checks.number) {
+            setAlertMessage({
+              show: true,
+              message: "La contraseña debe tener mínimo 8 caracteres e incluir mayúscula, minúscula y número",
+              severity: "error",
+            })
+            return
+          }
+
+          if (beneficiarioData.password !== beneficiarioData.confirmPassword) {
+            setAlertMessage({
+              show: true,
+              message: "Las contraseñas no coinciden",
+              severity: "error",
+            })
+            return
+          }
+        }
+      } else {
+        // Si NO estamos en modo creación, debe haber un beneficiario seleccionado
+        if (!selectedBeneficiario) {
+          setAlertMessage({
+            show: true,
+            message: "Por favor seleccione un beneficiario existente",
             severity: "error",
           })
           return
         }
       }
-    } else {
-      // Si NO estamos en modo creación, debe haber un beneficiario seleccionado
-      if (!selectedBeneficiario) {
-        setAlertMessage({
-          show: true,
-          message: "Por favor seleccione un beneficiario existente",
-          severity: "error",
-        })
-        return
+
+      // Validar que el beneficiario no tenga una matrícula vigente
+      const beneficiarioIdParaValidar = (selectedBeneficiario?._id || beneficiarioData.id || "").toString()
+      if (beneficiarioIdParaValidar) {
+        if (hasActiveMatricula(beneficiarioIdParaValidar)) {
+          setAlertMessage({
+            show: true,
+            message: "El beneficiario ya tiene una matrícula vigente. No es posible crear otra.",
+            severity: "warning",
+          })
+          return
+        }
       }
-    }
 
-    // Validar que el beneficiario no tenga una matrícula vigente
-    const beneficiarioIdParaValidar = (selectedBeneficiario?._id || beneficiarioData.id || "").toString()
-    if (beneficiarioIdParaValidar) {
-      if (hasActiveMatricula(beneficiarioIdParaValidar)) {
-        setAlertMessage({
-          show: true,
-          message: "El beneficiario ya tiene una matrícula vigente. No es posible crear otra.",
-          severity: "warning",
-        })
-        return
-      }
-    }
-
-    console.log(`[${formSubmitId}] === VALIDACIÓN EXITOSA - PROCEDIENDO CON EL ENVÍO ===`)
-
-    // Usuario para beneficiario
-    const usuarioBeneficiario = {
-      nombre: beneficiarioData.nombre,
-      apellido: beneficiarioData.apellido,
-      email: beneficiarioData.correo,
-      contrasena: beneficiarioData.password,
-      documento: beneficiarioData.numeroDocumento,
-      estado: true,
-    }
-
-    // Beneficiario
-    const beneficiario = {
-      id: beneficiarioData.id,
-      nombre: beneficiarioData.nombre,
-      apellido: beneficiarioData.apellido,
-      tipoDocumento: beneficiarioData.tipoDocumento,
-      numeroDocumento: beneficiarioData.numeroDocumento,
-      telefono: beneficiarioData.telefono,
-      direccion: beneficiarioData.direccion,
-      fechaNacimiento: beneficiarioData.fechaNacimiento,
-      correo: beneficiarioData.correo,
-      estado: true,
-      clienteId: clienteEsBeneficiario ? null : "cliente",
-    }
-
-    // Cliente
-    const cliente = clienteEsBeneficiario
-      ? null
-      : {
-          id: clienteData.id,
-          nombre: clienteData.nombre,
-          apellido: clienteData.apellido,
-          tipoDocumento: clienteData.tipoDocumento,
-          numeroDocumento: clienteData.numeroDocumento,
-          telefono: clienteData.telefono,
-          direccion: clienteData.direccion,
-          fechaNacimiento: clienteData.fechaNacimiento,
-          estado: true,
-          clienteId: "cliente",
+      if (!clienteEsBeneficiario && !isEditing) {
+        if (!clienteData.correo || !isValidEmail(clienteData.correo)) {
+          setAlertMessage({
+            show: true,
+            message: "Por favor ingrese un correo electrónico válido para el cliente",
+            severity: "error",
+          })
+          return
         }
 
-    // Datos de matrícula
-    const matricula = {
-      id: matriculaData.id,
-      cliente: showCreateForm ? `${clienteData.nombre} ${clienteData.apellido}` : matriculaData.cliente,
-      beneficiario: showCreateForm
-        ? `${beneficiarioData.nombre} ${beneficiarioData.apellido}`
-        : matriculaData.beneficiario,
-      fechaInicio: matriculaData.fechaInicio,
-      fechaFin: matriculaData.fechaFin,
-      matriculaId: matriculaData.matriculaId,
-      valor: Number.parseFloat(matriculaData.valor),
-      descuento: Number.parseFloat(matriculaData.descuento || 0),
-      valorFinal: Number.parseFloat(matriculaData.valorFinal),
-      observaciones: matriculaData.observaciones,
-      estado: matriculaData.estado,
-    }
+        const checksCliente = passwordChecks(clienteData.password)
+        if (
+          !clienteData.password ||
+          !checksCliente.length ||
+          !checksCliente.upper ||
+          !checksCliente.lower ||
+          !checksCliente.number
+        ) {
+          setAlertMessage({
+            show: true,
+            message:
+              "La contraseña del cliente debe tener mínimo 8 caracteres e incluir mayúscula, minúscula y número",
+            severity: "error",
+          })
+          return
+        }
 
-    // Curso (opcional)
-    const curso =
-      !isEditing && cursoData.curso
+        if (clienteData.password !== clienteData.confirmPassword) {
+          setAlertMessage({
+            show: true,
+            message: "Las contraseñas del cliente no coinciden",
+            severity: "error",
+          })
+          return
+        }
+      }
+      console.log(`[${formSubmitId}] === VALIDACIÓN EXITOSA - PROCEDIENDO CON EL ENVÍO ===`)
+
+      // Usuario para beneficiario (siempre requerido)
+      const usuarioBeneficiario = {
+        nombre: beneficiarioData.nombre,
+        apellido: beneficiarioData.apellido,
+        email: beneficiarioData.correo,
+        contrasena: beneficiarioData.password,
+        documento: beneficiarioData.numeroDocumento,
+        telefono: beneficiarioData.telefono,
+      }
+
+      const usuarioCliente = !clienteEsBeneficiario
         ? {
-            curso: cursoData.curso,
-            clases: Number.parseInt(cursoData.clases),
-            ciclo: cursoData.ciclo || null,
-            valorCurso: Number.parseFloat(cursoData.valorCurso || 0),
-            valorTotal: Number.parseFloat(cursoData.valorTotal || 0),
+            nombre: clienteData.nombre,
+            apellido: clienteData.apellido,
+            email: clienteData.correo || `${clienteData.numeroDocumento}@cliente.com`,
+            contrasena: clienteData.password || "123456", // Default password
+            documento: clienteData.numeroDocumento,
+            telefono: clienteData.telefono,
           }
         : null
 
-    // Pago
-    const pago = {
-      fechaPago: pagoData.fechaPago,
-      metodoPago: pagoData.metodoPago,
-      valor_total: Number.parseFloat(pagoData.valor_total || matriculaData.valorFinal),
-      numeroTransaccion: pagoData.numeroTransaccion,
-    }
+      // Beneficiario
+      const beneficiario = {
+        id: beneficiarioData.id,
+        nombre: beneficiarioData.nombre,
+        apellido: beneficiarioData.apellido,
+        tipoDocumento: beneficiarioData.tipoDocumento,
+        numeroDocumento: beneficiarioData.numeroDocumento,
+        telefono: beneficiarioData.telefono,
+        direccion: beneficiarioData.direccion,
+        fechaNacimiento: beneficiarioData.fechaNacimiento,
+        correo: beneficiarioData.correo,
+        estado: true,
+        clienteId: clienteEsBeneficiario ? null : "cliente",
+      }
 
-    // Enviar todo al padre
-    onSubmit({
-      matricula,
-      beneficiario,
-      usuarioBeneficiario,
-      cliente,
-      clienteEsBeneficiario,
-      curso,
-      pago,
-      isEditing,
-    })
-    console.log(`[${formSubmitId}] onSubmit del padre llamado exitosamente`)
-  } catch (error) {
-    console.error(`[${formSubmitId}] Error en validación del formulario:`, error)
-  } finally {
-    // ✅ CORREGIDO: ahora usa setIsSubmitting
-    setIsSubmitting(false)
-    console.log(`[${formSubmitId}] isSubmitting reset to:`, false)
+      // Cliente
+      const cliente = clienteEsBeneficiario
+        ? null
+        : {
+            id: clienteData.id,
+            nombre: clienteData.nombre,
+            apellido: clienteData.apellido,
+            tipoDocumento: clienteData.tipoDocumento,
+            numeroDocumento: clienteData.numeroDocumento,
+            telefono: clienteData.telefono,
+            direccion: clienteData.direccion,
+            fechaNacimiento: clienteData.fechaNacimiento,
+            correo: clienteData.correo,
+            password: clienteData.password,
+            estado: true,
+            clienteId: "cliente",
+          }
+
+      // Datos de matrícula
+      const matricula = {
+        id: matriculaData.id,
+        cliente: showCreateForm ? `${clienteData.nombre} ${clienteData.apellido}` : matriculaData.cliente,
+        beneficiario: showCreateForm
+          ? `${beneficiarioData.nombre} ${beneficiarioData.apellido}`
+          : matriculaData.beneficiario,
+        fechaInicio: matriculaData.fechaInicio,
+        fechaFin: matriculaData.fechaFin,
+        matriculaId: matriculaData.matriculaId,
+        valor: Number.parseFloat(matriculaData.valor),
+        descuento: Number.parseFloat(matriculaData.descuento || 0),
+        valorFinal: Number.parseFloat(matriculaData.valorFinal),
+        observaciones: matriculaData.observaciones,
+        estado: matriculaData.estado,
+      }
+
+      // Curso (opcional)
+      const curso =
+        !isEditing && cursoData.curso
+          ? {
+              curso: cursoData.curso,
+              clases: Number.parseInt(cursoData.clases),
+              ciclo: cursoData.ciclo || null,
+              valorCurso: Number.parseFloat(cursoData.valorCurso || 0),
+              valorTotal: Number.parseFloat(cursoData.valorTotal || 0),
+            }
+          : null
+
+      // Pago
+      const pago = {
+        fechaPago: pagoData.fechaPago,
+        metodoPago: pagoData.metodoPago,
+        valor_total: Number.parseFloat(pagoData.valor_total || matriculaData.valorFinal),
+        numeroTransaccion: pagoData.numeroTransaccion,
+      }
+
+      // Enviar todo al padre
+      onSubmit({
+        matricula,
+        beneficiario,
+        usuarioBeneficiario,
+        usuarioCliente,
+        cliente,
+        clienteEsBeneficiario,
+        curso: cursoData.curso ? cursoData : null,
+        pago: pagoData,
+        isEditing,
+      })
+      console.log(`[${formSubmitId}] onSubmit del padre llamado exitosamente`)
+    } catch (error) {
+      console.error(`[${formSubmitId}] Error en validación del formulario:`, error)
+    } finally {
+      // ✅ CORREGIDO: ahora usa setIsSubmitting
+      setIsSubmitting(false)
+      console.log(`[${formSubmitId}] isSubmitting reset to:`, false)
+    }
   }
-}
 
   const renderStepContent = () => {
     const slideClass = transition === "slideLeft" ? "slide-left" : "slide-right"
-
 
     // Determinar qué paso estamos mostrando basado en si estamos creando o no
     let currentStepType = ""
@@ -1201,7 +1235,6 @@ const handleSubmit = () => {
       }
     }
 
-
     switch (currentStepType) {
       case "matricula":
         return (
@@ -1209,7 +1242,6 @@ const handleSubmit = () => {
             <Typography variant="h6" sx={{ mb: 2, color: "#0455a2", fontWeight: 500 }}>
               Datos de la Matrícula
             </Typography>
-
 
             {/* Selector de beneficiario al inicio */}
             {!isEditing && !showCreateForm && (
@@ -1229,7 +1261,6 @@ const handleSubmit = () => {
                       const beneficiarioIdStr = String(newValue._id)
                       const esClienteBeneficiario = clienteIdStr === beneficiarioIdStr
                       const clienteReal = beneficiarios.find((b) => String(b._id) === clienteIdStr)
-
 
                       // Actualizar inmediatamente los datos de matrícula
                       setTimeout(() => {
@@ -1292,7 +1323,6 @@ const handleSubmit = () => {
                       // Limpiar beneficiario seleccionado y sus datos SIN TRIGGEAR useEffects
                       setSelectedBeneficiario(null)
 
-
                       // Resetear datos sin triggear los useEffects de edad
                       const emptyBeneficiarioData = {
                         id: null,
@@ -1310,7 +1340,6 @@ const handleSubmit = () => {
                         confirmPassword: "",
                       }
 
-
                       const emptyClienteData = {
                         id: null,
                         nombre: "",
@@ -1324,22 +1353,18 @@ const handleSubmit = () => {
                         estado: true,
                       }
 
-
                       // Establecer datos vacíos
                       setBeneficiarioData(emptyBeneficiarioData)
                       setClienteData(emptyClienteData)
                       setClienteEsBeneficiario(false)
 
-
                       // Activar modo creación
                       setShowCreateForm(true)
-
 
                       // Establecer fechas automáticamente
                       const hoy = new Date()
                       const fechaInicio = hoy.toISOString().split("T")[0]
                       const fechaFin = new Date(hoy.setFullYear(hoy.getFullYear() + 1)).toISOString().split("T")[0]
-
 
                       setMatriculaData((prev) => ({
                         ...prev,
@@ -1348,7 +1373,6 @@ const handleSubmit = () => {
                         cliente: "Por crear",
                         beneficiario: "Por crear",
                       }))
-
 
                       // También establecer fecha de pago como hoy
                       setPagoData((prev) => ({
@@ -1377,7 +1401,6 @@ const handleSubmit = () => {
               </Paper>
             )}
 
-
             {/* Resto del formulario de matrícula */}
             <Paper elevation={0} sx={{ p: 2, mb: 3, border: "1px solid #e0e0e0", borderRadius: "8px" }}>
               <Grid container spacing={2}>
@@ -1397,7 +1420,6 @@ const handleSubmit = () => {
                 </Grid>
               </Grid>
             </Paper>
-
 
             {/* Campos de matrícula */}
             <Grid container spacing={2}>
@@ -1426,11 +1448,9 @@ const handleSubmit = () => {
                 />
               </Grid>
 
-
               <Grid item xs={12}>
                 <Divider sx={{ my: 2 }}>Selección de Matrícula</Divider>
               </Grid>
-
 
               <Grid item xs={12}>
                 <FormControl fullWidth margin="normal" required>
@@ -1443,7 +1463,6 @@ const handleSubmit = () => {
                         const valorBase = matriculaSeleccionada.valorMatricula
                         const descuento = Number.parseFloat(matriculaData.descuento || 0)
                         const valorFinal = valorBase - descuento
-
 
                         setMatriculaData({
                           ...matriculaData,
@@ -1466,7 +1485,6 @@ const handleSubmit = () => {
                 </FormControl>
               </Grid>
 
-
               <Grid item xs={12}>
                 <TextField
                   fullWidth
@@ -1479,12 +1497,10 @@ const handleSubmit = () => {
                 />
               </Grid>
 
-
               {/* Sección consolidada de Información de Pago */}
               <Grid item xs={12}>
                 <Divider sx={{ my: 2 }}>Información de Pago</Divider>
               </Grid>
-
 
               <Grid item xs={12} sm={6}>
                 <TextField
@@ -1505,7 +1521,6 @@ const handleSubmit = () => {
                 />
               </Grid>
 
-
               <Grid item xs={12} sm={6}>
                 <TextField
                   fullWidth
@@ -1516,7 +1531,6 @@ const handleSubmit = () => {
                     const descuento = Number.parseFloat(e.target.value || 0)
                     const valorBase = Number.parseFloat(matriculaData.valor || 0)
                     const valorFinal = valorBase - descuento
-
 
                     setMatriculaData({
                       ...matriculaData,
@@ -1535,7 +1549,6 @@ const handleSubmit = () => {
                   }}
                 />
               </Grid>
-
 
               <Grid item xs={12}>
                 <TextField
@@ -1561,7 +1574,6 @@ const handleSubmit = () => {
                 />
               </Grid>
 
-
               <Grid item xs={12} sm={6}>
                 <TextField
                   fullWidth
@@ -1574,7 +1586,6 @@ const handleSubmit = () => {
                   InputLabelProps={{ shrink: true }}
                 />
               </Grid>
-
 
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth margin="normal" required>
@@ -1594,7 +1605,6 @@ const handleSubmit = () => {
                 </FormControl>
               </Grid>
 
-
               <Grid item xs={12}>
                 <TextField
                   fullWidth
@@ -1609,14 +1619,12 @@ const handleSubmit = () => {
           </Box>
         )
 
-
       case "cliente":
         return (
           <Box className={slideClass} sx={{ animation: `${slideClass} 0.3s forwards` }}>
             <Typography variant="h6" sx={{ mb: 2, color: "#0455a2", fontWeight: 500 }}>
               Datos del Cliente
             </Typography>
-
 
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
@@ -1661,13 +1669,9 @@ const handleSubmit = () => {
                   required
                   label="Número de Documento"
                   value={clienteData.numeroDocumento}
-                  onChange={(e) =>
-                    setClienteData({ ...clienteData, numeroDocumento: toDigits10(e.target.value) })
-                  }
+                  onChange={(e) => setClienteData({ ...clienteData, numeroDocumento: toDigits10(e.target.value) })}
                   margin="normal"
-                  error={
-                    !!clienteData.numeroDocumento && !isTenDigits(clienteData.numeroDocumento)
-                  }
+                  error={!!clienteData.numeroDocumento && !isTenDigits(clienteData.numeroDocumento)}
                   helperText={
                     !!clienteData.numeroDocumento && !isTenDigits(clienteData.numeroDocumento)
                       ? "Debe contener exactamente 10 dígitos"
@@ -1721,7 +1725,112 @@ const handleSubmit = () => {
                   inputProps={{ maxLength: 10, inputMode: "numeric" }}
                 />
               </Grid>
-              {/* Checkbox para cliente es beneficiario - MOVER AQUÍ */}
+              {!clienteEsBeneficiario && (
+                <>
+                  <Grid item xs={12} sm={6}>
+                    <TextField
+                      fullWidth
+                      label="Correo Electrónico del Cliente"
+                      type="email"
+                      value={clienteData.correo || ""}
+                      onChange={(e) =>
+                        setClienteData((prev) => ({
+                          ...prev,
+                          correo: e.target.value,
+                        }))
+                      }
+                      required
+                      error={!!clienteData.correo && !isValidEmail(clienteData.correo)}
+                      helperText={
+                        !!clienteData.correo && !isValidEmail(clienteData.correo)
+                          ? "Debe ser un correo electrónico válido"
+                          : ""
+                      }
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                    <TextField
+                      fullWidth
+                      label="Contraseña del Cliente"
+                      type="password"
+                      value={clienteData.password || ""}
+                      onChange={(e) =>
+                        setClienteData((prev) => ({
+                          ...prev,
+                          password: e.target.value,
+                        }))
+                      }
+                      required
+                      error={
+                        !!clienteData.password &&
+                        !Object.values(passwordChecks(clienteData.password)).every(Boolean)
+                      }
+                      helperText={
+                        clienteData.password ? (
+                          <span>
+                            <ul style={{ margin: 0, paddingLeft: 16 }}>
+                              <li
+                                style={{
+                                  color: passwordChecks(clienteData.password).length ? "green" : undefined,
+                                }}
+                              >
+                                {passwordChecks(clienteData.password).length ? "✓" : "•"} Mínimo 8 caracteres
+                              </li>
+                              <li
+                                style={{ color: passwordChecks(clienteData.password).upper ? "green" : undefined }}
+                              >
+                                {passwordChecks(clienteData.password).upper ? "✓" : "•"} Al menos una mayúscula
+                              </li>
+                              <li
+                                style={{ color: passwordChecks(clienteData.password).lower ? "green" : undefined }}
+                              >
+                                {passwordChecks(clienteData.password).lower ? "✓" : "•"} Al menos una minúscula
+                              </li>
+                              <li
+                                style={{
+                                  color: passwordChecks(clienteData.password).number ? "green" : undefined,
+                                }}
+                              >
+                                {passwordChecks(clienteData.password).number ? "✓" : "•"} Al menos un número
+                              </li>
+                            </ul>
+                          </span>
+                        ) : (
+                          ""
+                        )
+                      }
+                    />
+                  </Grid>
+
+                  {/* NUEVO: Confirmar Contraseña del Cliente */}
+                  <Grid item xs={12} sm={6}>
+                    <TextField
+                      fullWidth
+                      label="Confirmar Contraseña del Cliente"
+                      type="password"
+                      value={clienteData.confirmPassword || ""}
+                      onChange={(e) =>
+                        setClienteData((prev) => ({
+                          ...prev,
+                          confirmPassword: e.target.value,
+                        }))
+                      }
+                      required
+                      error={
+                        !!clienteData.confirmPassword &&
+                        clienteData.confirmPassword !== clienteData.password
+                      }
+                      helperText={
+                        !!clienteData.confirmPassword &&
+                        clienteData.confirmPassword !== clienteData.password
+                          ? "Las contraseñas no coinciden"
+                          : ""
+                      }
+                    />
+                  </Grid>
+                </>
+              )}
+              {/* Checkbox para cliente es beneficiario - MOVIDO AQUÍ */}
               {!isEditing && (
                 <Grid item xs={12} sx={{ mt: 2 }}>
                   <FormControlLabel
@@ -1731,7 +1840,6 @@ const handleSubmit = () => {
                         onChange={(e) => {
                           const isChecked = e.target.checked
                           setClienteEsBeneficiario(isChecked)
-
 
                           if (isChecked) {
                             // Copiar datos del cliente al beneficiario
@@ -1770,14 +1878,12 @@ const handleSubmit = () => {
           </Box>
         )
 
-
       case "beneficiario":
         return (
           <Box className={slideClass} sx={{ animation: `${slideClass} 0.3s forwards` }}>
             <Typography variant="h6" sx={{ mb: 2, color: "#0455a2", fontWeight: 500 }}>
               Datos del Beneficiario
             </Typography>
-
 
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
@@ -1830,9 +1936,7 @@ const handleSubmit = () => {
                     setBeneficiarioData({ ...beneficiarioData, numeroDocumento: toDigits10(e.target.value) })
                   }
                   margin="normal"
-                  error={
-                    !!beneficiarioData.numeroDocumento && !isTenDigits(beneficiarioData.numeroDocumento)
-                  }
+                  error={!!beneficiarioData.numeroDocumento && !isTenDigits(beneficiarioData.numeroDocumento)}
                   helperText={
                     !!beneficiarioData.numeroDocumento && !isTenDigits(beneficiarioData.numeroDocumento)
                       ? "Debe contener exactamente 10 dígitos"
@@ -1875,9 +1979,7 @@ const handleSubmit = () => {
                   fullWidth
                   label="Teléfono"
                   value={beneficiarioData.telefono}
-                  onChange={(e) =>
-                    setBeneficiarioData({ ...beneficiarioData, telefono: toDigits10(e.target.value) })
-                  }
+                  onChange={(e) => setBeneficiarioData({ ...beneficiarioData, telefono: toDigits10(e.target.value) })}
                   margin="normal"
                   error={!!beneficiarioData.telefono && !isTenDigits(beneficiarioData.telefono)}
                   helperText={
@@ -1906,7 +2008,6 @@ const handleSubmit = () => {
                 />
               </Grid>
 
-
               {!isEditing && (
                 <>
                   <Grid item xs={12} sm={6}>
@@ -1916,35 +2017,45 @@ const handleSubmit = () => {
                       type="password"
                       label="Contraseña"
                       value={beneficiarioData.password}
-                      onChange={(e) =>
-                        setBeneficiarioData({ ...beneficiarioData, password: e.target.value })
-                      }
+                      onChange={(e) => setBeneficiarioData({ ...beneficiarioData, password: e.target.value })}
                       margin="normal"
                       error={
                         !!beneficiarioData.password &&
                         !Object.values(passwordChecks(beneficiarioData.password)).every(Boolean)
                       }
                       helperText={
-                        beneficiarioData.password
-                          ? (
-                              <span>
-                                <ul style={{ margin: 0, paddingLeft: 16 }}>
-                                  <li style={{ color: passwordChecks(beneficiarioData.password).length ? 'green' : undefined }}>
-                                    {passwordChecks(beneficiarioData.password).length ? '✓' : '•'} Mínimo 8 caracteres
-                                  </li>
-                                  <li style={{ color: passwordChecks(beneficiarioData.password).upper ? 'green' : undefined }}>
-                                    {passwordChecks(beneficiarioData.password).upper ? '✓' : '•'} Al menos una mayúscula
-                                  </li>
-                                  <li style={{ color: passwordChecks(beneficiarioData.password).lower ? 'green' : undefined }}>
-                                    {passwordChecks(beneficiarioData.password).lower ? '✓' : '•'} Al menos una minúscula
-                                  </li>
-                                  <li style={{ color: passwordChecks(beneficiarioData.password).number ? 'green' : undefined }}>
-                                    {passwordChecks(beneficiarioData.password).number ? '✓' : '•'} Al menos un número
-                                  </li>
-                                </ul>
-                              </span>
-                            )
-                          : ""
+                        beneficiarioData.password ? (
+                          <span>
+                            <ul style={{ margin: 0, paddingLeft: 16 }}>
+                              <li
+                                style={{
+                                  color: passwordChecks(beneficiarioData.password).length ? "green" : undefined,
+                                }}
+                              >
+                                {passwordChecks(beneficiarioData.password).length ? "✓" : "•"} Mínimo 8 caracteres
+                              </li>
+                              <li
+                                style={{ color: passwordChecks(beneficiarioData.password).upper ? "green" : undefined }}
+                              >
+                                {passwordChecks(beneficiarioData.password).upper ? "✓" : "•"} Al menos una mayúscula
+                              </li>
+                              <li
+                                style={{ color: passwordChecks(beneficiarioData.password).lower ? "green" : undefined }}
+                              >
+                                {passwordChecks(beneficiarioData.password).lower ? "✓" : "•"} Al menos una minúscula
+                              </li>
+                              <li
+                                style={{
+                                  color: passwordChecks(beneficiarioData.password).number ? "green" : undefined,
+                                }}
+                              >
+                                {passwordChecks(beneficiarioData.password).number ? "✓" : "•"} Al menos un número
+                              </li>
+                            </ul>
+                          </span>
+                        ) : (
+                          ""
+                        )
                       }
                     />
                   </Grid>
@@ -1962,11 +2073,15 @@ const handleSubmit = () => {
                         beneficiarioData.password !== beneficiarioData.confirmPassword
                       }
                       helperText={
-                        beneficiarioData.confirmPassword
-                          ? beneficiarioData.password === beneficiarioData.confirmPassword
-                            ? <span style={{ color: 'green' }}>✓ Las contraseñas coinciden</span>
-                            : "Las contraseñas no coinciden"
-                          : ""
+                        beneficiarioData.confirmPassword ? (
+                          beneficiarioData.password === beneficiarioData.confirmPassword ? (
+                            <span style={{ color: "green" }}>✓ Las contraseñas coinciden</span>
+                          ) : (
+                            "Las contraseñas no coinciden"
+                          )
+                        ) : (
+                          ""
+                        )
                       }
                     />
                   </Grid>
@@ -1976,11 +2091,9 @@ const handleSubmit = () => {
           </Box>
         )
 
-
       case "curso":
         // Solo mostrar si no estamos editando
         if (isEditing) return null
-
 
         return (
           <Box className={slideClass} sx={{ animation: `${slideClass} 0.3s forwards` }}>
@@ -2015,7 +2128,6 @@ const handleSubmit = () => {
                   </Select>
                 </FormControl>
               </Grid>
-
 
               {cursoData.curso && (
                 <>
@@ -2091,12 +2203,10 @@ const handleSubmit = () => {
           </Box>
         )
 
-
       default:
         return null
     }
   }
-
 
   return (
     <Dialog
@@ -2126,7 +2236,6 @@ const handleSubmit = () => {
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-
 
       <DialogContent sx={{ pt: 3, pb: 1, mt: 2, display: "flex", flexDirection: "column", gap: 2 }}>
         <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
@@ -2193,7 +2302,6 @@ const handleSubmit = () => {
           )}
         </Stepper>
 
-
         {alertMessage.show && (
           <Alert
             severity={alertMessage.severity}
@@ -2204,10 +2312,8 @@ const handleSubmit = () => {
           </Alert>
         )}
 
-
         <Box sx={{ flexGrow: 1, overflow: "auto" }}>{renderStepContent()}</Box>
       </DialogContent>
-
 
       <DialogActions
         sx={{
@@ -2282,7 +2388,6 @@ const handleSubmit = () => {
         </Box>
       </DialogActions>
 
-
       <style jsx global>{`
         @keyframes slide-left {
           from {
@@ -2309,6 +2414,5 @@ const handleSubmit = () => {
     </Dialog>
   )
 }
-
 
 export default VentaMatriculasForm

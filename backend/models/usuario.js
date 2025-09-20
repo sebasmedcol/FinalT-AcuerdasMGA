@@ -26,7 +26,7 @@ const usuarioSchema = new mongoose.Schema({
   },
   rol: {
     type: String,
-    enum: ['usuario', 'admin', 'profesor'],
+    enum: ['usuario', 'Administrador', 'Profesor'],
     default: 'usuario'
   },
   estado: {
@@ -44,11 +44,6 @@ const usuarioSchema = new mongoose.Schema({
     required: true,
     match: [/^[0-9]{6,15}$/, 'Debe contener solo números, entre 6 y 15 dígitos']
   },
-  telefono: {
-    type: String,
-    required: true,
-    match: [/^[0-9]{10}$/, 'El teléfono debe contener exactamente 10 dígitos numéricos']
-  }
 }, {
   timestamps: true,
   collection: 'usuarios' 

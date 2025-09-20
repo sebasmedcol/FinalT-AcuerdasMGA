@@ -254,8 +254,8 @@ const Clientes = () => {
           contrasena: formDataSinConfirmacion.contrasena,
           tipo_de_documento: formDataSinConfirmacion.tipo_de_documento,
           documento: numeroDocumentoLimpio,
-          telefono: formDataSinConfirmacion.telefono,
-          rol: 'usuario'
+          telefono: formDataSinConfirmacion.telefono
+          //aqui mandaba el campo rol:'usuario' por defecto pero ya no se envia
         };
         // 🔍 LOG para depurar
         console.log('Payload enviado a /usuarios:', usuarioData);

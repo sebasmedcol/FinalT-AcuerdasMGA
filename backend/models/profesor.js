@@ -1,7 +1,10 @@
 const mongoose = require('mongoose');
 
 const profesorSchema = new mongoose.Schema({
-
+  usuarioId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Usuario'
+  },
   nombres: {
     type: String,
     required: true,

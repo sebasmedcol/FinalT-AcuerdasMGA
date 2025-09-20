@@ -22,7 +22,7 @@ import {
   Alert,
   Divider,
   Snackbar,
-    CircularProgress,
+  CircularProgress,
 } from "@mui/material"
 import { 
   Close as CloseIcon, 
@@ -31,6 +31,24 @@ import {
   Add as AddIcon,
   Delete as DeleteIcon
 } from "@mui/icons-material"
+
+// Función para convertir hora de 24h a 12h con AM/PM
+const formatTo12Hour = (time24) => {
+  const [hours, minutes] = time24.split(':').map(Number)
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const hours12 = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours
+  return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`
+}
+
+// Función para convertir hora de 12h a 24h
+const formatTo24Hour = (time12) => {
+  const [time, period] = time12.split(' ')
+  const [hours, minutes] = time.split(':').map(Number)
+  let hours24 = hours
+  if (period === 'AM' && hours === 12) hours24 = 0
+  if (period === 'PM' && hours !== 12) hours24 = hours + 12
+  return `${hours24.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`
+}
 
 export const ScheduleModal = ({
   isOpen,
@@ -43,7 +61,6 @@ export const ScheduleModal = ({
   defaultMotivo = "",
   isEditing = false,
 }) => {
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState({
     profesorId: "",
     estado: "activo",
@@ -53,7 +70,7 @@ export const ScheduleModal = ({
 
   const [errors, setErrors] = useState({})
   const [selectedDays, setSelectedDays] = useState([])
-  const [defaultTime, setDefaultTime] = useState({ horaInicio: "09:00", horaFin: "17:00" })
+  const [defaultTime, setDefaultTime] = useState({ horaInicio: "08:00", horaFin: "20:00" })
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" })
 
   const dayNames = {
@@ -67,9 +84,14 @@ export const ScheduleModal = ({
   }
 
   const validDays = ["L", "M", "X", "J", "V", "S", "D"]
-  const hourValues = [
-    "06","07","08","09","10","11","12","13","14","15","16","17","18","19","20","21","22","23"
+  
+  // Horarios disponibles actualizados (8:00 AM a 8:00 PM con intervalos de 45 minutos) - Formato 24h para lógica interna
+  const hourValues24 = [
+    "08:00", "08:45", "09:30", "10:15", "11:00", "11:45", "12:30", "13:15", 
+    "14:00", "14:45", "15:30", "16:15", "17:00", "17:45", "18:30", "19:15", "20:00"
   ]
+  // Horarios en formato 12h para mostrar al usuario
+  const hourValues = hourValues24.map(hour => formatTo12Hour(hour))
 
   // Initialize form when modal opens
   useEffect(() => {
@@ -83,7 +105,7 @@ export const ScheduleModal = ({
       })
       setErrors({})
       setSelectedDays([])
-      setDefaultTime({ horaInicio: "09:00", horaFin: "17:00" })
+      setDefaultTime({ horaInicio: "08:00", horaFin: "20:00" })
     }
   }, [isOpen, defaultProfesorId, defaultHorariosPorDia, defaultEstado, defaultMotivo, isEditing])
 
@@ -110,23 +132,26 @@ export const ScheduleModal = ({
   const addSelectedDays = () => {
     if (selectedDays.length === 0) return
 
-    // Validar rango del horario por defecto 06:00 - 23:00
-    const minHora = "06:00"
-    const maxHora = "23:00"
+    // Validar rango del horario por defecto 08:00 - 20:00
+    const minHora = "08:00"
+    const maxHora = "20:00"
     if (defaultTime.horaInicio < minHora || defaultTime.horaInicio > maxHora) {
-      setSnackbar({ open: true, message: "La hora de inicio debe ser entre 06:00 y 23:00", severity: "warning" })
+      setSnackbar({ open: true, message: "La hora de inicio debe ser entre 08:00 y 20:00", severity: "warning" })
       return
     }
     if (defaultTime.horaFin < minHora || defaultTime.horaFin > maxHora) {
-      setSnackbar({ open: true, message: "La hora de fin debe ser entre 06:00 y 23:00", severity: "warning" })
+      setSnackbar({ open: true, message: "La hora de fin debe ser entre 08:00 y 20:00", severity: "warning" })
       return
     }
 
-    // Validar que sean horas en punto (minutos '00')
-    const inicioMin = (defaultTime.horaInicio || '').split(":")[1]
-    const finMin = (defaultTime.horaFin || '').split(":")[1]
-    if (inicioMin !== "00" || finMin !== "00") {
-      setSnackbar({ open: true, message: "Solo se permiten horas en punto (minutos 00)", severity: "warning" })
+    // Validar que sean horas válidas del horario establecido
+    const horasValidas = hourValues24
+    if (!horasValidas.includes(defaultTime.horaInicio)) {
+      setSnackbar({ open: true, message: "La hora de inicio debe ser una hora válida del horario establecido", severity: "warning" })
+      return
+    }
+    if (!horasValidas.includes(defaultTime.horaFin)) {
+      setSnackbar({ open: true, message: "La hora de fin debe ser una hora válida del horario establecido", severity: "warning" })
       return
     }
 
@@ -179,8 +204,10 @@ export const ScheduleModal = ({
     } else {
       const diasUsados = new Set()
       
-      const minHora = "06:00"
-      const maxHora = "23:00"
+      const minHora = "08:00"
+      const maxHora = "20:00"
+      const horasValidas = hourValues24
+      
       formData.horariosPorDia.forEach((horario, index) => {
         if (!horario.dia) {
           newErrors[`horario_${index}_dia`] = "Debe seleccionar un día"
@@ -199,6 +226,14 @@ export const ScheduleModal = ({
         }
 
         if (horario.horaInicio && horario.horaFin) {
+          // Validar que las horas sean válidas del horario establecido
+          if (!horasValidas.includes(horario.horaInicio)) {
+            newErrors[`horario_${index}_horaInicio`] = "La hora de inicio debe ser una hora válida del horario establecido"
+          }
+          if (!horasValidas.includes(horario.horaFin)) {
+            newErrors[`horario_${index}_horaFin`] = "La hora de fin debe ser una hora válida del horario establecido"
+          }
+
           const [inicioHora, inicioMin] = horario.horaInicio.split(":").map(Number)
           const [finHora, finMin] = horario.horaFin.split(":").map(Number)
           const inicioTotal = inicioHora * 60 + inicioMin
@@ -208,20 +243,12 @@ export const ScheduleModal = ({
             newErrors[`horario_${index}_horaFin`] = "La hora de fin debe ser posterior a la hora de inicio"
           }
 
-          // Validar rango permitido 06:00 - 23:00
+          // Validar rango permitido 08:00 - 20:00
           if (horario.horaInicio < minHora) {
-            newErrors[`horario_${index}_horaInicio`] = "La hora de inicio no puede ser antes de 06:00"
+            newErrors[`horario_${index}_horaInicio`] = "La hora de inicio no puede ser antes de 08:00"
           }
           if (horario.horaFin > maxHora) {
-            newErrors[`horario_${index}_horaFin`] = "La hora de fin no puede ser después de 23:00"
-          }
-
-          // Validar minutos '00' (horas en punto)
-          if (String(inicioMin).padStart(2, "0") !== "00") {
-            newErrors[`horario_${index}_horaInicio`] = "La hora de inicio debe ser en punto (minutos 00)"
-          }
-          if (String(finMin).padStart(2, "0") !== "00") {
-            newErrors[`horario_${index}_horaFin`] = "La hora de fin debe ser en punto (minutos 00)"
+            newErrors[`horario_${index}_horaFin`] = "La hora de fin no puede ser después de 20:00"
           }
         }
       })
@@ -256,7 +283,7 @@ export const ScheduleModal = ({
     })
     setErrors({})
     setSelectedDays([])
-    setDefaultTime({ horaInicio: "09:00", horaFin: "17:00" })
+    setDefaultTime({ horaInicio: "08:00", horaFin: "20:00" })
     onClose()
   }
 
@@ -327,30 +354,18 @@ export const ScheduleModal = ({
                 </MenuItem>
                 {profesores.map((profesor) => (
                   <MenuItem key={profesor.id} value={profesor.id}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Box sx={{ display: "flex", alignItems: "center" }}>
                       <Box
                         sx={{
                           width: 12,
                           height: 12,
                           borderRadius: "50%",
                           bgcolor: profesor.color || "#ccc",
+                          mr: 1,
                         }}
                       />
-                      <Typography sx={{ fontWeight: 500 }}>
-                        {profesor.nombre}
-                      </Typography>
-                      {Array.isArray(profesor.especialidades) && profesor.especialidades.length > 0 && (
-                        <Chip
-                          label={profesor.especialidades.join(", ")}
-                          size="small"
-                          sx={{
-                            ml: 1,
-                            bgcolor: "rgba(4,85,162,0.08)",
-                            color: "#0455a2",
-                            '& .MuiChip-label': { px: 1 }
-                          }}
-                        />
-                      )}
+                      {profesor.nombre}
+                      {profesor.especialidad && ` - ${profesor.especialidad}`}
                     </Box>
                   </MenuItem>
                 ))}
@@ -425,15 +440,15 @@ export const ScheduleModal = ({
             }}>
               <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
                 Haga clic en los días que desea agregar:
-            </Typography>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
+              </Typography>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
                 {validDays.map((day) => {
                   const isSelected = selectedDays.includes(day)
                   const isExisting = formData.horariosPorDia.some(d => d.dia === day)
                   
                   return (
-                <Chip
-                  key={day}
+                    <Chip
+                      key={day}
                       label={dayNames[day]}
                       onClick={() => {
                         if (isExisting) return
@@ -442,7 +457,7 @@ export const ScheduleModal = ({
                       color={isSelected ? "primary" : "default"}
                       variant={isSelected ? "filled" : "outlined"}
                       disabled={isExisting}
-                  sx={{
+                      sx={{
                         cursor: isExisting ? "not-allowed" : "pointer",
                         opacity: isExisting ? 0.5 : 1,
                         "&:hover": {
@@ -452,13 +467,13 @@ export const ScheduleModal = ({
                     />
                   )
                 })}
-            </Box>
+              </Box>
 
               {selectedDays.length > 0 && (
-              <Box sx={{ mb: 2 }}>
+                <Box sx={{ mb: 2 }}>
                   <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
                     Días seleccionados: {selectedDays.map(d => dayNames[d]).join(", ")}
-                </Typography>
+                  </Typography>
                   <Button
                     startIcon={<AddIcon />}
                     onClick={addSelectedDays}
@@ -468,8 +483,8 @@ export const ScheduleModal = ({
                   >
                     Agregar con horario por defecto
                   </Button>
-              </Box>
-            )}
+                </Box>
+              )}
             </Paper>
           </Grid>
 
@@ -495,11 +510,11 @@ export const ScheduleModal = ({
                     <InputLabel>Hora de Inicio</InputLabel>
                     <Select
                       label="Hora de Inicio"
-                      value={(defaultTime.horaInicio || '').split(':')[0] || ''}
-                      onChange={(e) => setDefaultTime(prev => ({ ...prev, horaInicio: `${e.target.value}:00` }))}
+                      value={defaultTime.horaInicio ? formatTo12Hour(defaultTime.horaInicio) : ''}
+                      onChange={(e) => setDefaultTime(prev => ({ ...prev, horaInicio: formatTo24Hour(e.target.value) }))}
                     >
                       {hourValues.map(h => (
-                        <MenuItem key={`inicio-${h}`} value={h}>{`${h}:00`}</MenuItem>
+                        <MenuItem key={`inicio-${h}`} value={h}>{h}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
@@ -509,11 +524,11 @@ export const ScheduleModal = ({
                     <InputLabel>Hora de Fin</InputLabel>
                     <Select
                       label="Hora de Fin"
-                      value={(defaultTime.horaFin || '').split(':')[0] || ''}
-                      onChange={(e) => setDefaultTime(prev => ({ ...prev, horaFin: `${e.target.value}:00` }))}
+                      value={defaultTime.horaFin ? formatTo12Hour(defaultTime.horaFin) : ''}
+                      onChange={(e) => setDefaultTime(prev => ({ ...prev, horaFin: formatTo24Hour(e.target.value) }))}
                     >
                       {hourValues.map(h => (
-                        <MenuItem key={`fin-${h}`} value={h}>{`${h}:00`}</MenuItem>
+                        <MenuItem key={`fin-${h}`} value={h}>{h}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
@@ -569,46 +584,56 @@ export const ScheduleModal = ({
                     </Box>
                     
                     <Grid container spacing={2}>
-          <Grid item xs={12} sm={6}>
-            <TextField
-              label="Hora de Inicio"
-              type="time"
-                          value={horario.horaInicio}
-                          onChange={(e) => handleHorarioChange(index, "horaInicio", e.target.value)}
-              fullWidth
-              required
-                          error={!!errors[`horario_${index}_horaInicio`]}
-                          helperText={errors[`horario_${index}_horaInicio`]}
-              inputProps={{ min: "06:00", max: "23:00", step: 3600 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <TimeIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Grid>
+                      <Grid item xs={12} sm={6}>
+                        <FormControl fullWidth error={!!errors[`horario_${index}_horaInicio`]}>
+                          <InputLabel>Hora de Inicio</InputLabel>
+                          <Select
+                            label="Hora de Inicio"
+                            value={horario.horaInicio ? formatTo12Hour(horario.horaInicio) : ''}
+                            onChange={(e) => handleHorarioChange(index, "horaInicio", formatTo24Hour(e.target.value))}
+                            required
+                            startAdornment={
+                              <InputAdornment position="start">
+                                <TimeIcon fontSize="small" />
+                              </InputAdornment>
+                            }
+                          >
+                            {hourValues.map(h => (
+                              <MenuItem key={`inicio-${h}`} value={h}>{h}</MenuItem>
+                            ))}
+                          </Select>
+                          {errors[`horario_${index}_horaInicio`] && (
+                            <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
+                              {errors[`horario_${index}_horaInicio`]}
+                            </Typography>
+                          )}
+                        </FormControl>
+                      </Grid>
 
-          <Grid item xs={12} sm={6}>
-            <TextField
-              label="Hora de Fin"
-              type="time"
-                          value={horario.horaFin}
-                          onChange={(e) => handleHorarioChange(index, "horaFin", e.target.value)}
-              fullWidth
-              required
-                          error={!!errors[`horario_${index}_horaFin`]}
-                          helperText={errors[`horario_${index}_horaFin`]}
-              inputProps={{ min: "06:00", max: "23:00", step: 3600 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <TimeIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              }}
-            />
+                      <Grid item xs={12} sm={6}>
+                        <FormControl fullWidth error={!!errors[`horario_${index}_horaFin`]}>
+                          <InputLabel>Hora de Fin</InputLabel>
+                          <Select
+                            label="Hora de Fin"
+                            value={horario.horaFin ? formatTo12Hour(horario.horaFin) : ''}
+                            onChange={(e) => handleHorarioChange(index, "horaFin", formatTo24Hour(e.target.value))}
+                            required
+                            startAdornment={
+                              <InputAdornment position="start">
+                                <TimeIcon fontSize="small" />
+                              </InputAdornment>
+                            }
+                          >
+                            {hourValues.map(h => (
+                              <MenuItem key={`fin-${h}`} value={h}>{h}</MenuItem>
+                            ))}
+                          </Select>
+                          {errors[`horario_${index}_horaFin`] && (
+                            <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
+                              {errors[`horario_${index}_horaFin`]}
+                            </Typography>
+                          )}
+                        </FormControl>
                       </Grid>
                     </Grid>
                   </Paper>
@@ -620,59 +645,49 @@ export const ScheduleModal = ({
       </DialogContent>
 
       <DialogActions sx={{ p: 2, bgcolor: "#f9f9f9", justifyContent: "flex-end", gap: 1 }}>
-        <Box sx={{ position: "relative", display: "inline-flex" }}>
-          <Button
-            onClick={async () => {
-              if (isSubmitting) return;
-              setIsSubmitting(true);
-              try {
-                await handleSubmit();
-              } finally {
-                setIsSubmitting(false);
-              }
-            }}
-            variant="contained"
-            disableElevation
-            disabled={!isFormValid || isSubmitting}
-            sx={{
-              backgroundColor: "#0455a2",
-              borderRadius: "8px",
-              textTransform: "none",
-              fontWeight: 500,
-              px: 3,
-              "&:hover": {
-                backgroundColor: "#033b70",
-              },
-            }}
-          >
-            {isEditing ? "Guardar Cambios" : "Agregar Programación"}
-          </Button>
-          {isSubmitting && (
-          <CircularProgress
-            size={24}
-            sx={{
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              marginTop: "-12px",
-              marginLeft: "-12px",
-            }}
-          />
-          )}
-        </Box>
+        <Button
+          onClick={handleClose}
+          variant="outlined"
+          sx={{
+            borderRadius: "8px",
+            textTransform: "none",
+            fontWeight: 500,
+            px: 3,
+            borderColor: "rgba(0, 0, 0, 0.12)",
+          }}
+        >
+          Cancelar
+        </Button>
+        <Button
+          onClick={handleSubmit}
+          variant="contained"
+          disableElevation
+          disabled={!isFormValid}
+          sx={{
+            backgroundColor: "#0455a2",
+            borderRadius: "8px",
+            textTransform: "none",
+            fontWeight: 500,
+            px: 3,
+            "&:hover": {
+              backgroundColor: "#033b70",
+            },
+          }}
+        >
+          {isEditing ? "Guardar Cambios" : "Agregar Programación"}
+        </Button>
       </DialogActions>
-      {/* Snackbar para acciones del modal */}
+
       <Snackbar
         open={snackbar.open}
-        autoHideDuration={4000}
+        autoHideDuration={3000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       >
         <Alert
           onClose={() => setSnackbar({ ...snackbar, open: false })}
           severity={snackbar.severity}
-          variant="filled"
-          sx={{ width: "100%", borderRadius: "8px" }}
+          sx={{ width: "100%" }}
         >
           {snackbar.message}
         </Alert>

@@ -1,79 +1,51 @@
 const Profesor = require('../models/profesor');
 const Usuario = require('../models/usuario');
+const UsuarioHasRol = require('../models/UsuarioHasRol');
+const Rol = require('../models/rol');
+const bcrypt = require('bcryptjs');
+const mongoose = require('mongoose');
 
-// Función auxiliar para manejar errores de validación de Mongoose
+// Función auxiliar para manejar errores
 const handleValidationError = (error) => {
   if (error.name === 'ValidationError') {
     const messages = Object.values(error.errors).map(err => err.message);
-    return {
-      message: 'Error de validación',
-      errors: messages,
-      details: messages.join(', ')
-    };
+    return { message: 'Error de validación', details: messages.join(', ') };
   }
-  
   if (error.code === 11000) {
     const field = Object.keys(error.keyValue)[0];
-    const value = error.keyValue[field];
-    return {
-      message: 'Datos duplicados',
-      details: `Ya existe un profesor con ${field}: "${value}"`
-    };
+    return { message: 'Duplicado', details: `Ya existe un registro con ${field}: "${error.keyValue[field]}"` };
   }
-  
-  return {
-    message: error.message || 'Error interno del servidor'
-  };
+  return { message: error.message || 'Error interno' };
 };
 
-// GET - Obtener todos los profesores o filtrar por usuarioId
+// GET todos
 exports.getProfesores = async (req, res) => {
   try {
     const { usuarioId } = req.query;
-    
-    let query = {};
-    if (usuarioId) {
-      // Convertir usuarioId a ObjectId para la búsqueda
-      const mongoose = require('mongoose');
-      query.usuarioId = new mongoose.Types.ObjectId(usuarioId);
-    }
-    
+    const query = usuarioId ? { usuarioId: new mongoose.Types.ObjectId(usuarioId) } : {};
     const profesores = await Profesor.find(query).sort({ nombres: 1 });
     res.json(profesores);
   } catch (error) {
-    console.error('Error al obtener profesores:', error);
-    if (error.name === 'CastError') {
-      res.status(400).json({ message: 'ID de usuario inválido' });
-    } else {
-      res.status(500).json({ message: 'Error al obtener los profesores' });
-    }
+    res.status(500).json({ message: 'Error al obtener profesores', error: error.message });
   }
 };
 
-// GET - Obtener un profesor por ID
+// GET por ID
 exports.getProfesorById = async (req, res) => {
   try {
     const profesor = await Profesor.findById(req.params.id);
-    if (profesor) {
-      res.json(profesor);
-    } else {
-      res.status(404).json({ message: 'Profesor no encontrado' });
-    }
+    if (!profesor) return res.status(404).json({ message: 'Profesor no encontrado' });
+    res.json(profesor);
   } catch (error) {
-    console.error('Error al obtener profesor:', error);
-    if (error.name === 'CastError') {
-      res.status(400).json({ message: 'ID de profesor inválido' });
-    } else {
-      res.status(500).json({ message: 'Error al obtener el profesor' });
-    }
+    res.status(500).json({ message: 'Error al obtener profesor', error: error.message });
   }
 };
 
-// POST - Crear nuevo profesor
+// POST crear profesor + usuario + relación
 exports.createProfesor = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
   try {
-    console.log('Datos recibidos en el controlador:', req.body);
-
     const {
       nombres,
       apellidos,
@@ -87,319 +59,148 @@ exports.createProfesor = async (req, res) => {
       contrasena
     } = req.body;
 
-    // Validar campos requeridos según el modelo
     if (!nombres || !apellidos || !tipoDocumento || !identificacion || !telefono || !correo || !especialidades || !contrasena) {
-      return res.status(400).json({
-        message: 'Faltan campos requeridos',
-        details: 'nombres, apellidos, tipoDocumento, identificacion, telefono, correo, especialidades y contrasena son obligatorios'
-      });
+      return res.status(400).json({ message: 'Faltan campos requeridos' });
     }
 
-    // Validar especialidades
-    if (!Array.isArray(especialidades) || especialidades.length < 1 || especialidades.length > 10) {
-      return res.status(400).json({
-        message: 'Especialidades inválidas',
-        details: 'Debe proporcionar entre 1 y 10 especialidades en formato array'
-      });
-    }
-    if (!especialidades.every(esp => typeof esp === 'string' && esp.length >= 2 && esp.length <= 100)) {
-      return res.status(400).json({
-        message: 'Especialidades inválidas',
-        details: 'Cada especialidad debe tener entre 2 y 100 caracteres'
-      });
+    // Verificar duplicados
+    const existeProfesor = await Profesor.findOne({ $or: [{ correo }, { identificacion }] }).session(session);
+    const existeUsuario = await Usuario.findOne({ $or: [{ correo }, { documento: identificacion }] }).session(session);
+
+    if (existeProfesor || existeUsuario) {
+      return res.status(400).json({ message: 'Ya existe un profesor o usuario con este correo o documento' });
     }
 
-    // Verificar si ya existe un profesor con ese correo
-    const profesorExistente = await Profesor.findOne({ correo: correo.toLowerCase().trim() });
-    if (profesorExistente) {
-      return res.status(400).json({
-        message: 'Profesor duplicado',
-        details: `Ya existe un profesor con el correo "${correo}"`
-      });
-    }
+    // Encriptar contraseña
+    const salt = await bcrypt.genSalt(10);
+    const hash = await bcrypt.hash(contrasena, salt);
 
-    // Verificar si ya existe un profesor con esa identificación
-    const profesorExistenteId = await Profesor.findOne({ identificacion: identificacion.toString().trim() });
-    if (profesorExistenteId) {
-      return res.status(400).json({
-        message: 'Profesor duplicado',
-        details: `Ya existe un profesor con la identificación "${identificacion}"`
-      });
-    }
+    // Crear usuario
+    const usuario = new Usuario({
+      nombre: nombres.trim(),
+      apellido: apellidos.trim(),
+      correo: correo.toLowerCase().trim(),
+      contrasena: hash,
+      rol: 'profesor',
+      estado: true,
+      tipo_de_documento: tipoDocumento,
+      documento: identificacion.toString().trim(),
+      telefono: telefono.trim()
+    });
+    const nuevoUsuario = await usuario.save({ session });
 
-    // Crear el profesor
-    const profesorData = {
+    // Crear profesor
+    const profesor = new Profesor({
+      usuarioId: nuevoUsuario._id,
       nombres: nombres.trim(),
       apellidos: apellidos.trim(),
       tipoDocumento,
       identificacion: identificacion.toString().trim(),
       telefono: telefono.trim(),
+      direccion: direccion?.trim(),
       correo: correo.toLowerCase().trim(),
-      especialidades: especialidades.map(esp => esp.trim()),
+      especialidades: especialidades.map(e => e.trim()),
       estado: estado || 'Activo'
-    };
-    if (direccion && direccion.trim()) {
-      profesorData.direccion = direccion.trim();
-    }
-    const profesor = new Profesor(profesorData);
-    const nuevoProfesor = await profesor.save();
+    });
+    const nuevoProfesor = await profesor.save({ session });
 
-    // Crear el usuario asociado (IMPORTANTE: añadir telefono)
-    const usuarioData = {
-      nombre: nombres.trim(),
-      apellido: apellidos.trim(),
-      correo: correo.toLowerCase().trim(),
-      contrasena,
-      rol: 'profesor',
-      estado: true,
-      tipo_de_documento: tipoDocumento,
-      documento: identificacion.toString().trim(),
-      telefono: telefono.trim()   // 👈 añadido para que pase la validación
-    };
-    const usuario = new Usuario(usuarioData);
-    await usuario.save();
+    // Crear relación usuario-rol
+    const rolProfesor = await Rol.findOne({ nombre: 'Profesor' }).session(session);
+    if (!rolProfesor) throw new Error('No se encontró el rol Profesor');
 
+    const relacion = new UsuarioHasRol({
+      usuarioId: nuevoUsuario._id,
+      rolId: rolProfesor._id,
+      estado: true
+    });
+    await relacion.save({ session });
+
+    await session.commitTransaction();
     res.status(201).json({
-      message: 'Profesor y usuario creados correctamente',
-      profesor: nuevoProfesor
+      message: 'Profesor, usuario y rol creados correctamente',
+      profesor: nuevoProfesor,
+      usuario: { ...nuevoUsuario.toObject(), contrasena: undefined }
     });
   } catch (error) {
+    await session.abortTransaction();
     console.error('Error al crear profesor:', error);
-    const errorResponse = handleValidationError(error);
-    res.status(400).json(errorResponse);
+    res.status(400).json(handleValidationError(error));
+  } finally {
+    session.endSession();
   }
 };
 
-// PUT - Actualizar profesor
+// PUT actualizar profesor + usuario
 exports.updateProfesor = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
   try {
-    const profesor = await Profesor.findById(req.params.id);
+    const profesor = await Profesor.findById(req.params.id).session(session);
     if (!profesor) {
       return res.status(404).json({ message: 'Profesor no encontrado' });
     }
 
-    // Extraer datos de actualización
+    // Actualizar datos del profesor
     const {
-      usuarioId,
-      especialidades,
-      identificacion,
-      correo,
       nombres,
       apellidos,
       tipoDocumento,
+      identificacion,
       telefono,
       direccion,
+      correo,
+      especialidades,
       estado
     } = req.body;
 
-    // Crear objeto con datos de actualización
-    const datosActualizacion = {};
+    if (nombres !== undefined) profesor.nombres = nombres.trim();
+    if (apellidos !== undefined) profesor.apellidos = apellidos.trim();
+    if (tipoDocumento !== undefined) profesor.tipoDocumento = tipoDocumento;
+    if (identificacion !== undefined) profesor.identificacion = identificacion.toString().trim();
+    if (telefono !== undefined) profesor.telefono = telefono.trim();
+    if (direccion !== undefined) profesor.direccion = direccion?.trim();
+    if (correo !== undefined) profesor.correo = correo.toLowerCase().trim();
+    if (especialidades !== undefined) profesor.especialidades = especialidades.map(e => e.trim());
+    if (estado !== undefined) profesor.estado = estado;
 
-    // Validar y agregar campos básicos
-    if (usuarioId !== undefined) {
-      if (!usuarioId.match(/^[0-9a-fA-F]{24}$/)) {
-        return res.status(400).json({
-          message: 'usuarioId inválido',
-          details: 'usuarioId debe ser un ObjectId válido de MongoDB'
-        });
+    const profesorActualizado = await profesor.save({ session });
+
+    // Actualizar usuario asociado si existe
+    if (profesor.usuarioId) {
+      const usuario = await Usuario.findById(profesor.usuarioId).session(session);
+      if (usuario) {
+        if (nombres !== undefined) usuario.nombre = nombres.trim();
+        if (apellidos !== undefined) usuario.apellido = apellidos.trim();
+        if (tipoDocumento !== undefined) usuario.tipo_de_documento = tipoDocumento;
+        if (identificacion !== undefined) usuario.documento = identificacion.toString().trim();
+        if (telefono !== undefined) usuario.telefono = telefono.trim();
+        if (direccion !== undefined) usuario.direccion = direccion?.trim();
+        if (correo !== undefined) usuario.correo = correo.toLowerCase().trim();
+        if (estado !== undefined) usuario.estado = estado === 'Activo';
+
+        await usuario.save({ session });
       }
-      datosActualizacion.usuarioId = usuarioId;
     }
-    if (nombres !== undefined) {
-      if (!nombres || !nombres.trim()) {
-        return res.status(400).json({
-          message: 'Nombre inválido',
-          details: 'El nombre no puede estar vacío'
-        });
-      }
-      datosActualizacion.nombres = nombres.trim();
-    }
-    if (apellidos !== undefined) {
-      if (!apellidos || !apellidos.trim()) {
-        return res.status(400).json({
-          message: 'Apellidos inválidos',
-          details: 'Los apellidos no pueden estar vacíos'
-        });
-      }
-      datosActualizacion.apellidos = apellidos.trim();
-    }
-    if (tipoDocumento !== undefined) {
-      datosActualizacion.tipoDocumento = tipoDocumento;
-    }
-    if (telefono !== undefined) {
-      if (!telefono || !telefono.trim()) {
-        return res.status(400).json({
-          message: 'Teléfono inválido',
-          details: 'El teléfono no puede estar vacío'
-        });
-      }
-      datosActualizacion.telefono = telefono.trim();
-    }
-    if (direccion !== undefined) {
-      datosActualizacion.direccion = direccion ? direccion.trim() : '';
-    }
-    if (estado !== undefined) {
-      datosActualizacion.estado = estado;
-    }
-    // Si se está actualizando el correo, verificar que no exista otro con ese correo
-    if (correo !== undefined) {
-      if (!correo || !correo.trim()) {
-        return res.status(400).json({
-          message: 'Correo inválido',
-          details: 'El correo no puede estar vacío'
-        });
-      }
-      const correoLimpio = correo.toLowerCase().trim();
-      if (correoLimpio !== profesor.correo) {
-        const profesorExistente = await Profesor.findOne({
-          correo: correoLimpio,
-          _id: { $ne: req.params.id }
-        });
-        if (profesorExistente) {
-          return res.status(400).json({
-            message: 'Correo duplicado',
-            details: `Ya existe otro profesor con el correo "${correo}"`
-          });
-        }
-      }
-      datosActualizacion.correo = correoLimpio;
-    }
-    // Si se está actualizando la identificación, verificar que no exista otra con esa identificación
-    if (identificacion !== undefined) {
-      if (!identificacion) {
-        return res.status(400).json({
-          message: 'Identificación inválida',
-          details: 'La identificación no puede estar vacía'
-        });
-      }
-      const identificacionLimpia = identificacion.toString().trim();
-      if (identificacionLimpia !== profesor.identificacion) {
-        const profesorExistenteId = await Profesor.findOne({
-          identificacion: identificacionLimpia,
-          _id: { $ne: req.params.id }
-        });
-        if (profesorExistenteId) {
-          return res.status(400).json({
-            message: 'Identificación duplicada',
-            details: `Ya existe otro profesor con la identificación "${identificacion}"`
-          });
-        }
-      }
-      datosActualizacion.identificacion = identificacionLimpia;
-    }
-    // Validar especialidades si se están actualizando
-    if (especialidades !== undefined) {
-      if (!Array.isArray(especialidades) || especialidades.length < 1 || especialidades.length > 10) {
-        return res.status(400).json({
-          message: 'Especialidades inválidas',
-          details: 'Debe proporcionar entre 1 y 10 especialidades en formato array'
-        });
-      }
-      if (!especialidades.every(esp => typeof esp === 'string' && esp.length >= 2 && esp.length <= 100)) {
-        return res.status(400).json({
-          message: 'Especialidades inválidas',
-          details: 'Cada especialidad debe tener entre 2 y 100 caracteres'
-        });
-      }
-      datosActualizacion.especialidades = especialidades.map(esp => esp.trim());
-    }
-    // Aplicar actualizaciones
-    Object.assign(profesor, datosActualizacion);
-    const profesorActualizado = await profesor.save();
-    res.json(profesorActualizado);
+
+    await session.commitTransaction();
+    res.json({ message: 'Profesor y usuario actualizados correctamente', profesor: profesorActualizado });
   } catch (error) {
+    await session.abortTransaction();
     console.error('Error al actualizar profesor:', error);
-    if (error.name === 'CastError') {
-      res.status(400).json({ message: 'ID de profesor inválido' });
-    } else {
-      const errorResponse = handleValidationError(error);
-      res.status(400).json(errorResponse);
-    }
+    res.status(400).json(handleValidationError(error));
+  } finally {
+    session.endSession();
   }
 };
 
-// DELETE - Eliminar profesor
+// DELETE eliminar profesor
 exports.deleteProfesor = async (req, res) => {
   try {
     const profesor = await Profesor.findById(req.params.id);
-    if (!profesor) {
-      return res.status(404).json({ message: 'Profesor no encontrado' });
-    }
-
+    if (!profesor) return res.status(404).json({ message: 'Profesor no encontrado' });
     await profesor.deleteOne();
     res.json({ message: 'Profesor eliminado correctamente' });
-    
   } catch (error) {
-    console.error('Error al eliminar profesor:', error);
-    if (error.name === 'CastError') {
-      res.status(400).json({ message: 'ID de profesor inválido' });
-    } else {
-      res.status(500).json({ message: 'Error al eliminar el profesor' });
-    }
-  }
-};
-
-// GET - Buscar profesores por especialidad
-exports.getProfesorByEspecialidad = async (req, res) => {
-  try {
-    const { especialidad } = req.params;
-    const profesores = await Profesor.find({ 
-      especialidades: { $in: [especialidad] },
-      estado: 'Activo'
-    }).sort({ nombres: 1 });
-    
-    res.json(profesores);
-  } catch (error) {
-    console.error('Error al buscar profesores por especialidad:', error);
-    res.status(500).json({ message: 'Error al buscar profesores por especialidad' });
-  }
-};
-
-// GET - Buscar profesores por estado
-exports.getProfesorByEstado = async (req, res) => {
-  try {
-    const { estado } = req.params;
-    const profesores = await Profesor.find({ estado }).sort({ nombres: 1 });
-    res.json(profesores);
-  } catch (error) {
-    console.error('Error al buscar profesores por estado:', error);
-    res.status(500).json({ message: 'Error al buscar profesores por estado' });
-  }
-};
-
-// PATCH - Cambiar estado del profesor
-exports.cambiarEstadoProfesor = async (req, res) => {
-  try {
-    const { estado } = req.body;
-    
-    if (!estado || !['Activo', 'Inactivo', 'Pendiente', 'Suspendido'].includes(estado)) {
-      return res.status(400).json({
-        message: 'Estado inválido',
-        details: 'El estado debe ser: Activo, Inactivo, Pendiente o Suspendido'
-      });
-    }
-
-    const profesor = await Profesor.findByIdAndUpdate(
-      req.params.id,
-      { estado },
-      { new: true }
-    );
-
-    if (!profesor) {
-      return res.status(404).json({ message: 'Profesor no encontrado' });
-    }
-
-    res.json({
-      message: `Estado del profesor cambiado a ${estado}`,
-      profesor
-    });
-    
-  } catch (error) {
-    console.error('Error al cambiar estado del profesor:', error);
-    if (error.name === 'CastError') {
-      res.status(400).json({ message: 'ID de profesor inválido' });
-    } else {
-      res.status(500).json({ message: 'Error al cambiar el estado del profesor' });
-    }
+    res.status(500).json({ message: 'Error al eliminar profesor', error: error.message });
   }
 };

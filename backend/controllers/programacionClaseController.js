@@ -122,13 +122,13 @@ const getProgramaciones = async (req, res) => {
         path: "programacionProfesor",
         populate: {
           path: "profesor",
-          select: "nombres apellidos especialidades color",
+          select: "nombres apellidos especialidades color correo",
         },
       })
       .populate({
         path: "beneficiarios",
         populate: [
-          { path: "beneficiarioId", select: "nombre apellido" },
+          { path: "beneficiarioId", select: "nombre apellido numero_de_documento correo email" },
           { path: "cursoId", select: "nombre" }
         ]
       })
@@ -230,12 +230,12 @@ const updateProgramacion = async (req, res) => {
     const programacionCompleta = await ProgramacionClase.findById(programacionActualizada._id)
       .populate({
         path: "programacionProfesor",
-        populate: { path: "profesor", select: "nombres apellidos especialidades color" },
+        populate: { path: "profesor", select: "nombres apellidos especialidades color correo" },
       })
       .populate({
         path: "beneficiarios",
         populate: [
-          { path: "beneficiarioId", select: "nombre apellido" },
+          { path: "beneficiarioId", select: "nombre apellido numero_de_documento correo email" },
           { path: "cursoId", select: "nombre" }
         ]
       })

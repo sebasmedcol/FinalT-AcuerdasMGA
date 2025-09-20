@@ -597,7 +597,11 @@ const Beneficiarios = () => {
       };
 
       const usuarioResponse = await apiClient.post('/api/usuarios', usuarioData);
-      const usuarioId = usuarioResponse.data._id;
+      const usuarioId = usuarioResponse?.data?.usuario?._id || usuarioResponse?.data?._id;
+      if (!usuarioId) {
+        console.error('No se pudo obtener el ID de usuario de la respuesta:', usuarioResponse?.data);
+        throw new Error('No se pudo obtener el ID del usuario creado');
+      }
       console.log('Usuario creado con ID:', usuarioId);
 
       // Step 2: Obtener el ID del rol 'Beneficiario'

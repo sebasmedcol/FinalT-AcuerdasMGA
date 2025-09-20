@@ -11,7 +11,6 @@ import axios from 'axios'
 import { Button, Box, Typography, Chip, Alert, Snackbar } from "@mui/material"
 import { PersonAdd as PersonAddIcon } from "@mui/icons-material"
 import { usuariosService, rolesService, usuariosHasRolService } from "../../../shared/services/api"
-import { toast } from 'react-toastify'
 
 const Usuarios = () => {
   const [roles, setRoles] = useState([])
@@ -168,16 +167,20 @@ const Usuarios = () => {
       onConfirm: async () => {
         try {
           await usuariosService.delete(usuario._id);
-          setUsuarios((prev) => prev.filter((item) => item._id !== usuario._id))
+          // Refrescar la lista completa desde el servidor
+          await fetchData();
           setAlert({
             open: true,
             message: 'Usuario eliminado correctamente',
             severity: 'success'
           });
-          toast.success('Usuario eliminado correctamente');
         } catch (error) {
           console.error('Error al eliminar usuario:', error);
-          toast.error('Error al eliminar usuario');
+          setAlert({
+            open: true,
+            message: 'Error al eliminar usuario',
+            severity: 'error'
+          });
         }
         setConfirmationDialog({ open: false, title: '', message: '', onConfirm: null });
       }
@@ -291,6 +294,17 @@ const Usuarios = () => {
     }
   }
 
+  // Función para normalizar el rol antes de enviarlo
+const normalizarRol = (rolId) => {
+  const rolSeleccionado = roles.find(r => r._id === rolId);
+  if (!rolSeleccionado) return 'usuario'; // fallback al default del schema
+
+  const nombre = rolSeleccionado.nombre.toLowerCase();
+  if (nombre === 'administrador') return 'Administrador';
+  if (nombre === 'profesor') return 'Profesor';
+  return 'usuario';
+};
+
   const handleSubmit = async (formData) => {
     try {
       // Validar campos requeridos
@@ -303,37 +317,23 @@ const Usuarios = () => {
         return;
       }
 
-      // Validar formato de correo: permitir letras latinas con acentos y ñ
+      // Validar formato de correo
       const emailRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ0-9._%+-]+@[A-Za-zÁÉÍÓÚáéíóúÑñ0-9.-]+\.[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}$/;
       if (!emailRegex.test(formData.correo)) {
-        setAlert({
-          open: true,
-          message: 'El formato del correo electrónico no es válido',
-          severity: 'error'
-        });
+        setAlert({ open: true, message: 'El formato del correo electrónico no es válido', severity: 'error' });
         return;
       }
 
-      // Validar contraseña si es un nuevo usuario
+      // Validar contraseña solo al crear
       if (!isEditing) {
         if (!formData.contrasena) {
-          setAlert({
-            open: true,
-            message: 'La contraseña es requerida',
-            severity: 'error'
-          });
+          setAlert({ open: true, message: 'La contraseña es requerida', severity: 'error' });
           return;
         }
-
         if (formData.contrasena.length < 8) {
-          setAlert({
-            open: true,
-            message: 'La contraseña debe tener al menos 8 caracteres',
-            severity: 'error'
-          });
+          setAlert({ open: true, message: 'La contraseña debe tener al menos 8 caracteres', severity: 'error' });
           return;
         }
-
         const hasUpperCase = /[A-Z]/.test(formData.contrasena);
         const hasLowerCase = /[a-z]/.test(formData.contrasena);
         const hasNumber = /[0-9]/.test(formData.contrasena);
@@ -346,190 +346,73 @@ const Usuarios = () => {
           });
           return;
         }
-
         if (formData.contrasena !== formData.confirmacionContrasena) {
-          setAlert({
-            open: true,
-            message: 'Las contraseñas no coinciden',
-            severity: 'error'
-          });
+          setAlert({ open: true, message: 'Las contraseñas no coinciden', severity: 'error' });
           return;
         }
       }
 
-      const { confirmacionContrasena, rolId, contrasena, telefono, direccion, especialidades, ...userData } = formData;
+      // Detectar si el rol seleccionado es profesor
+      const profesorRol = roles.find(rol => rol.nombre.toLowerCase() === 'profesor');
+      const isProfesorRole = !isEditing && profesorRol && formData.rolId === profesorRol._id;
 
-      // Verificar si el rol seleccionado es de profesor (solo para creación)
-      const profesorRol = roles.find(rol => rol.nombre.toLowerCase().includes('profesor'));
-      const isProfesorRole = !isEditing && profesorRol && rolId === profesorRol._id;
+      // Armar datos a enviar
+      const datos = {
+        nombre: formData.nombre,
+        apellido: formData.apellido,
+        correo: formData.correo,
+        contrasena: formData.contrasena,
+        telefono: formData.telefono,
+        documento: formData.documento,
+        tipo_de_documento: formData.tipo_de_documento,
+        direccion: formData.direccion,
+        estado: true,
+        rol: normalizarRol(formData.rolId), // 👈 aquí aplicamos normalización
+        especialidades: isProfesorRole ? (formData.especialidades || []) : []
+      };
+
+      // Eliminar campos undefined y que no correspondan al schema de usuario
+      Object.keys(datos).forEach(key => {
+        if (datos[key] === undefined || (key === 'especialidades' && datos[key].length === 0)) {
+          delete datos[key];
+        }
+      });
+
+
+      console.log("📤 Datos que se enviarán al backend:", datos);
 
       if (isEditing) {
-        // Al editar, solo actualizamos los datos del usuario, no los roles
-        const updatedUser = await usuariosService.update(selectedUsuario._id, userData);
-
-        // Si el usuario tiene rol de profesor, actualizar datos del profesor
-        const tieneRolProfesor = selectedUsuario.roles?.some(rol =>
-          (typeof rol === 'string' && rol === profesorRol?._id) ||
-          (typeof rol === 'object' && rol._id === profesorRol?._id)
-        );
-
-        if (tieneRolProfesor && (telefono || direccion || especialidades)) {
-          try {
-            // Verificar si ya existe un profesor asociado a este usuario
-            const response = await axios.get(`http://localhost:3000/api/profesores?usuarioId=${selectedUsuario._id}`);
-            const profesoresData = response.data;
-            const profesorExistente = profesoresData.find(p => p.usuarioId === selectedUsuario._id);
-
-            if (profesorExistente && (telefono || direccion || especialidades)) {
-              // Solo actualizar si se proporcionaron datos de profesor
-              const profesorData = {
-                usuarioId: selectedUsuario._id,
-                nombres: userData.nombre,
-                apellidos: userData.apellido,
-                tipoDocumento: userData.tipo_de_documento,
-                identificacion: userData.documento,
-                correo: userData.correo,
-                estado: 'Activo'
-              };
-
-              if (telefono) profesorData.telefono = telefono;
-              if (direccion) profesorData.direccion = direccion;
-              if (especialidades && Array.isArray(especialidades) && especialidades.length > 0) {
-                profesorData.especialidades = especialidades;
-              }
-
-              await axios.put(`http://localhost:3000/api/profesores/${profesorExistente._id}`, profesorData);
-              toast.success('Usuario y datos de profesor actualizados correctamente');
-            } else {
-              toast.success('Usuario actualizado correctamente');
-            }
-          } catch (profesorError) {
-            console.error('Error al actualizar profesor:', profesorError);
-            toast.error(`Error al actualizar datos de profesor: ${profesorError.message}`);
-          }
-        } else {
-          toast.success('Usuario actualizado correctamente');
-        }
-
-        // Mostrar alerta de éxito
+        await usuariosService.update(selectedUsuario._id, datos);
         setAlert({
           open: true,
           message: 'Usuario actualizado correctamente',
           severity: 'success'
         });
-
-        // Recargar datos
-        await fetchData();
       } else {
-        // Crear el usuario primero
-        const newUser = await usuariosService.create({
-          ...userData,
-          contrasena, // Solo incluimos la contraseña al crear
-          telefono: telefono || '0000000000' // valor por defecto si viene vacío
-        });
-
-        // Mostrar alerta de éxito para la creación
+        await axios.post("http://localhost:3000/api/usuarios", datos);
         setAlert({
           open: true,
           message: 'Usuario creado correctamente',
           severity: 'success'
         });
-
-        if (!newUser || !newUser._id) {
-          throw new Error('Error al crear el usuario: respuesta inválida del servidor');
-        }
-
-        // Crear la asignación de rol si se proporcionó un rolId
-        if (rolId) {
-          try {
-            console.log('Creando asignación de rol para:', { usuarioId: newUser._id, rolId });
-
-            // Verificar que el rol existe
-            const rol = await rolesService.getById(rolId);
-            if (!rol) {
-              throw new Error(`Rol con ID ${rolId} no encontrado`);
-            }
-
-            // Crear la asignación de rol
-            const asignacionData = {
-              usuarioId: String(newUser._id),
-              rolId: typeof rolId === 'object' ? (rolId._id || rolId.id || String(rolId)) : String(rolId)
-            };
-
-            console.log('Datos de asignación:', asignacionData);
-
-            const asignacionResult = await usuariosHasRolService.create(asignacionData);
-            console.log('Resultado de asignación:', asignacionResult);
-
-            // Añadir el rol al nuevo usuario
-            newUser.roles = rol ? [rol] : [];
-
-          } catch (rolError) {
-            console.error('Error al asignar rol:', rolError);
-            // Si falla la asignación del rol, eliminar el usuario creado
-            try {
-              await usuariosService.delete(newUser._id);
-            } catch (deleteError) {
-              console.error('Error al eliminar usuario tras fallo de rol:', deleteError);
-            }
-            throw new Error(`Error al asignar el rol: ${rolError.message || rolError}`);
-          }
-        } else {
-          newUser.roles = [];
-        }
-
-        // Si es un profesor, crear el registro de profesor
-        if (isProfesorRole) {
-          try {
-            // Asegurar que las especialidades no estén vacías
-            const especialidadesArray = especialidades && Array.isArray(especialidades) && especialidades.length > 0
-              ? especialidades
-              : ['Piano']; // Especialidad por defecto si no se proporciona
-
-            const profesorData = {
-              usuarioId: newUser._id,
-              nombres: userData.nombre,
-              apellidos: userData.apellido,
-              tipoDocumento: userData.tipo_de_documento,
-              identificacion: userData.documento,
-              telefono: telefono || '3000000000',
-              correo: userData.correo,
-              especialidades: especialidadesArray,
-              estado: 'Activo'
-            };
-
-            if (direccion) {
-              profesorData.direccion = direccion;
-            }
-
-            console.log('Datos del profesor a crear:', profesorData);
-
-            // Crear nuevo profesor
-            const profesorResponse = await axios.post('http://localhost:3000/api/profesores', profesorData);
-
-            console.log('Profesor creado correctamente:', profesorResponse.data);
-            toast.success('Usuario y profesor creados correctamente');
-          } catch (profesorError) {
-            console.error('Error al crear profesor:', profesorError);
-            console.error('Detalles del error:', profesorError.response?.data);
-            toast.error(`Error al crear profesor: ${profesorError.response?.data?.details || profesorError.message}`);
-            // No eliminamos el usuario creado, pero mostramos el error
-          }
-        }
-
-        setUsuarios((prev) => [...prev, newUser]);
       }
-      handleCloseForm();
+
+      // Refrescar la lista de usuarios
+      await fetchData();
+      
+      // Cerrar el modal
+      setFormModalOpen(false);
+
     } catch (error) {
-      console.error('Error al guardar usuario:', error);
+      console.error("❌ Error al guardar usuario:", error);
       setAlert({
         open: true,
-        message: `Error: ${error.message || 'Ocurrió un error al procesar la solicitud'}`,
+        message: error.message || 'Error al guardar usuario',
         severity: 'error'
       });
-      toast.error(`Error: ${error.message || 'Ocurrió un error al procesar la solicitud'}`);
     }
   };
+
 
   // Estado para controlar los campos adicionales del profesor
   const [showProfesorFields, setShowProfesorFields] = useState(false);
@@ -899,11 +782,19 @@ const Usuarios = () => {
       setRoleAssignmentOpen(false);
 
       // Mostrar mensaje de éxito
-      toast.success('Roles asignados correctamente');
+      setAlert({
+         open: true,
+         message: 'Roles asignados correctamente',
+         severity: 'success'
+       });
 
     } catch (error) {
       console.error('Error al asignar roles:', error);
-      toast.error('Error al asignar roles: ' + error.message);
+      setAlert({
+        open: true,
+        message: 'Error al asignar roles: ' + error.message,
+        severity: 'error'
+      });
     }
   }
 
@@ -1052,6 +943,21 @@ const Usuarios = () => {
         cancelButtonText="Cancelar"
       />
 
+      <Snackbar
+        open={alert.open}
+        autoHideDuration={4000}
+        onClose={() => setAlert({ ...alert, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert 
+          onClose={() => setAlert({ ...alert, open: false })} 
+          severity={alert.severity} 
+          variant="filled"
+          sx={{ width: '100%', fontWeight: 'bold' }}
+        >
+          {alert.message}
+        </Alert>
+      </Snackbar>
     </div>
   )
 }

@@ -59,6 +59,14 @@ import { useAuth } from "../../../features/auth/context/AuthContext";
 
 moment.locale("es")
 
+// Función para convertir hora de 24h a 12h con AM/PM
+const formatTo12Hour = (time24) => {
+  const [hours, minutes] = time24.split(':').map(Number)
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const hours12 = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours
+  return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`
+}
+
 // Días de la semana INCLUYENDO DOMINGO
 const diasSemana = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 const diasCodigo = {
@@ -80,25 +88,24 @@ const codigoDias = {
   D: "Domingo",
 }
 
-// HORARIOS EXPANDIDOS (6 AM a 11 PM)
+// HORARIOS ACTUALIZADOS (8:00 AM a 8:00 PM con intervalos de 45 minutos) - Formato 12 horas
 const horasClase = [
-  "06:00 - 07:00",
-  "07:00 - 08:00",
-  "08:00 - 09:00",
-  "09:00 - 10:00",
-  "10:00 - 11:00",
-  "11:00 - 12:00",
-  "12:00 - 13:00",
-  "13:00 - 14:00",
-  "14:00 - 15:00",
-  "15:00 - 16:00",
-  "16:00 - 17:00",
-  "17:00 - 18:00",
-  "18:00 - 19:00",
-  "19:00 - 20:00",
-  "20:00 - 21:00",
-  "21:00 - 22:00",
-  "22:00 - 23:00",
+  "8:00 AM - 8:45 AM",
+  "8:45 AM - 9:30 AM",
+  "9:30 AM - 10:15 AM",
+  "10:15 AM - 11:00 AM",
+  "11:00 AM - 11:45 AM",
+  "11:45 AM - 12:30 PM",
+  "12:30 PM - 1:15 PM",
+  "1:15 PM - 2:00 PM",
+  "2:00 PM - 2:45 PM",
+  "2:45 PM - 3:30 PM",
+  "3:30 PM - 4:15 PM",
+  "4:15 PM - 5:00 PM",
+  "5:00 PM - 5:45 PM",
+  "5:45 PM - 6:30 PM",
+  "6:30 PM - 7:15 PM",
+  "7:15 PM - 8:00 PM",
 ]
 
 // Estilos mejorados para scroll
@@ -153,10 +160,16 @@ const getClassColor = (especialidad) => {
 const ProgramacionClases = () => {
   const theme = useTheme();
   const { darkMode } = useContext(ThemeContext);
-  const { user } = useAuth();
+  const { user, hasPrivilege } = useAuth();
   
   // Verificar si el usuario es beneficiario
   const isBeneficiario = user?.role === 'beneficiario';
+  
+  // Privilegios por módulo
+  const canCreateClase = hasPrivilege?.('programacion_de_clases','crear');
+  const canEditClase = hasPrivilege?.('programacion_de_clases','editar');
+  const canDeleteClase = hasPrivilege?.('programacion_de_clases','eliminar');
+  const canCancelClase = hasPrivilege?.('programacion_de_clases','editar');
   
   // Título dinámico según el rol
   const getTitle = () => {
@@ -174,11 +187,9 @@ const ProgramacionClases = () => {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
-  const [attendanceDialogOpen, setAttendanceDialogOpen] = useState(false) // ✅ NUEVO
   const [selectedClase, setSelectedClase] = useState(null)
   const [editingClase, setEditingClase] = useState(null)
   const [cancelMotivo, setCancelMotivo] = useState("")
-  const [attendanceData, setAttendanceData] = useState({}) // ✅ NUEVO
   const [date, setDate] = useState(new Date())
   const [loading, setLoading] = useState(true)
   const [schedulerOpen, setSchedulerOpen] = useState(false)
@@ -265,8 +276,9 @@ const ProgramacionClases = () => {
           clase.especialidad.trim() !== "" &&
           clase.beneficiarios?.length > 0 &&
           clase.programacionProfesor?.profesor &&
-          clase.estado !== "reprogramada" &&
-          clase.estado !== "ejecutada"
+          // Remover este filtro para mostrar todas las clases independientemente del estado
+          clase.estado !== "reprogramada"
+          // Removido: clase.estado !== "ejecutada"
         );
         
         // Si es profesor, verificar que sea su clase (doble filtrado por seguridad)
@@ -357,7 +369,7 @@ const ProgramacionClases = () => {
           id: clase._id,
           dia: codigoDias[clase.dia] || clase.dia,
           diaCodigo: clase.dia,
-          hora: `${clase.horaInicio} - ${clase.horaFin}`,
+          hora: `${formatTo12Hour(clase.horaInicio)} - ${formatTo12Hour(clase.horaFin)}`,
           horaInicio: clase.horaInicio,
           horaFin: clase.horaFin,
           clase: clase.especialidad,
@@ -372,7 +384,6 @@ const ProgramacionClases = () => {
           estado: clase.estado,
           fecha: clase.fecha,
           observaciones: clase.observaciones,
-          asistencia: clase.asistencia,
           motivo: clase.motivo,
           fechaCreacion: clase.createdAt,
           fechaActualizacion: clase.updatedAt,
@@ -420,20 +431,6 @@ const ProgramacionClases = () => {
     setCancelDialogOpen(true)
   }
 
-  // ✅ NUEVA FUNCIÓN: Manejar asistencia
-  const handleAttendanceClase = (clase) => {
-    setSelectedClase(clase)
-    // Inicializar datos de asistencia con estructura completa
-    const initialAttendance = {}
-    clase.todosLosEstudiantes.forEach((estudiante) => {
-      initialAttendance[estudiante.id] = {
-        asistio: false,
-        motivo: "",
-      }
-    })
-    setAttendanceData(initialAttendance)
-    setAttendanceDialogOpen(true)
-  }
 
   const handleConfirmDelete = async () => {
     if (!claseToDelete) return
@@ -500,92 +497,6 @@ const ProgramacionClases = () => {
     }
   }
 
-  // ✅ NUEVA FUNCIÓN: Confirmar asistencia
-  const handleConfirmAttendance = async () => {
-    if (!selectedClase) return
-
-    try {
-      // Preparar los datos de asistencia para el endpoint
-      const asistenciasParaActualizar = Object.entries(attendanceData).map(([ventaId, data]) => ({
-        ventaId,
-        estado: data.asistio ? 'asistio' : 'no_asistio',
-        motivo: data.motivo || null
-      }))
-
-      console.log("📤 Datos de asistencia a enviar:", {
-        programacionClaseId: selectedClase.id,
-        asistencias: asistenciasParaActualizar
-      })
-
-      // ✅ SOLO REGISTRAR ASISTENCIAS - NO CAMBIAR ESTADO DE CLASE
-      console.log("🔄 Registrando asistencias...");
-      const asistenciaUrl = `http://localhost:3000/api/asistencias/programacion/${selectedClase.id}/bulk`;
-      console.log("🌐 URL de asistencia:", asistenciaUrl);
-      console.log("📋 Datos a enviar a asistencia:", { asistencias: asistenciasParaActualizar });
-      
-      const response = await axios.put(
-        asistenciaUrl,
-        { asistencias: asistenciasParaActualizar }
-      )
-
-      console.log("✅ Respuesta del servidor (asistencias):", response.data)
-
-      // ✅ AUTOMÁTICO: Marcar clase como ejecutada al registrar asistencia
-      console.log("🔄 Marcando clase como ejecutada automáticamente...");
-      const estadoUrl = `http://localhost:3000/api/programacion_de_clases/${selectedClase.id}/estado`;
-      console.log("🌐 URL de estado:", estadoUrl);
-      console.log("📋 Datos a enviar a estado:", { estado: "ejecutada" });
-      
-      try {
-        await axios.patch(estadoUrl, {
-          estado: "ejecutada"
-        })
-        console.log("✅ Clase marcada como ejecutada");
-        await reloadAulas(); // Recargar aulas para liberar el aula
-      } catch (error) {
-        console.error("⚠️ Error al marcar clase como ejecutada:", error)
-        console.error("⚠️ URL que falló:", error.config?.url)
-        console.error("⚠️ Método que falló:", error.config?.method)
-        console.error("⚠️ Datos enviados:", error.config?.data)
-        console.error("⚠️ Respuesta del error:", error.response?.data)
-        // No fallar todo el proceso si esto falla
-      }
-
-      await reloadClases()
-      setSnackbar({
-        open: true,
-        message: "Asistencia registrada correctamente",
-        severity: "success",
-      })
-    } catch (error) {
-      console.error("❌ Error al registrar asistencia:", error)
-      console.error("❌ URL que falló:", error.config?.url)
-      console.error("❌ Método que falló:", error.config?.method)
-      console.error("❌ Datos enviados:", error.config?.data)
-      console.error("❌ Respuesta del error:", error.response?.data)
-      console.error("❌ Status del error:", error.response?.status)
-      
-      console.error("📋 Error en registro de asistencias - Datos enviados:", {
-        programacionClaseId: selectedClase.id,
-        asistencias: Object.entries(attendanceData).map(([ventaId, data]) => ({
-          ventaId,
-          estado: data.asistio ? 'asistio' : 'no_asistio',
-          motivo: data.motivo || null
-        }))
-      })
-      
-      setSnackbar({
-        open: true,
-        message: `Error al registrar asistencias: ${error.response?.data?.message || error.message}`,
-        severity: "error",
-      })
-    } finally {
-      setAttendanceDialogOpen(false)
-      setSelectedClase(null)
-      setAttendanceData({})
-      setDetailDialogOpen(false)
-    }
-  }
 
   const handleSaveEdit = async () => {
     if (!editingClase) return
@@ -946,65 +857,71 @@ const ProgramacionClases = () => {
                               </Typography>
                             </Box>
                             <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 0.5, gap: 0.3 }}>
-                              {/* Botón de cancelar - disponible para todos */}
-                              <IconButton
-                                size="small"
-                                color="warning"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleCancelClase(clasePrincipal)
-                                }}
-                                disabled={clasePrincipal.estado === "cancelada"}
-                                sx={{
-                                  p: 0.3,
-                                  "&:hover": {
-                                    bgcolor: clasePrincipal.estado === "cancelada" ? "transparent" : alpha("#ff9800", 0.1),
-                                  },
-                                  opacity: clasePrincipal.estado === "cancelada" ? 0.3 : 1,
-                                }}
-                              >
-                                <CancelIcon sx={{ fontSize: 14 }} />
-                              </IconButton>
+                              {/* Botón de cancelar - según privilegios */}
+                              {canCancelClase && (
+                                <IconButton
+                                  size="small"
+                                  color="warning"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleCancelClase(clasePrincipal)
+                                  }}
+                                  disabled={clasePrincipal.estado === "cancelada"}
+                                  sx={{
+                                    p: 0.3,
+                                    "&:hover": {
+                                      bgcolor: clasePrincipal.estado === "cancelada" ? "transparent" : alpha("#ff9800", 0.1),
+                                    },
+                                    opacity: clasePrincipal.estado === "cancelada" ? 0.3 : 1,
+                                  }}
+                                >
+                                  <CancelIcon sx={{ fontSize: 14 }} />
+                                </IconButton>
+                              )}
                               
-                              {/* Botones de edición y eliminación - solo para no beneficiarios */}
+                              {/* Botones de edición y eliminación - según privilegios */}
                               {!isBeneficiario && (
                                 <>
-                                  <IconButton
-                                    size="small"
-                                    color="primary"
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      handleEditClase(clasePrincipal)
-                                    }}
-                                    disabled={clasePrincipal.estado === "cancelada"}
-                                    sx={{
-                                      p: 0.3,
-                                      "&:hover": {
-                                        bgcolor: clasePrincipal.estado === "cancelada" ? "transparent" : alpha("#1976d2", 0.1),
-                                      },
-                                      opacity: clasePrincipal.estado === "cancelada" ? 0.3 : 1,
-                                    }}
-                                  >
-                                    <EditIcon sx={{ fontSize: 14 }} />
-                                  </IconButton>
-                                  <IconButton
-                                    size="small"
-                                    color="error"
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      handleDeleteClase(clasePrincipal)
-                                    }}
-                                    disabled={clasePrincipal.estado === "cancelada"}
-                                    sx={{
-                                      p: 0.3,
-                                      "&:hover": {
-                                        bgcolor: clasePrincipal.estado === "cancelada" ? "transparent" : alpha("#f44336", 0.1),
-                                      },
-                                      opacity: clasePrincipal.estado === "cancelada" ? 0.3 : 1,
-                                    }}
-                                  >
-                                    <DeleteIcon sx={{ fontSize: 14 }} />
-                                  </IconButton>
+                                  {canEditClase && (
+                                    <IconButton
+                                      size="small"
+                                      color="primary"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        handleEditClase(clasePrincipal)
+                                      }}
+                                      disabled={clasePrincipal.estado === "cancelada"}
+                                      sx={{
+                                        p: 0.3,
+                                        "&:hover": {
+                                          bgcolor: clasePrincipal.estado === "cancelada" ? "transparent" : alpha("#1976d2", 0.1),
+                                        },
+                                        opacity: clasePrincipal.estado === "cancelada" ? 0.3 : 1,
+                                      }}
+                                    >
+                                      <EditIcon sx={{ fontSize: 14 }} />
+                                    </IconButton>
+                                  )}
+                                  {canDeleteClase && (
+                                    <IconButton
+                                      size="small"
+                                      color="error"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        handleDeleteClase(clasePrincipal)
+                                      }}
+                                      disabled={clasePrincipal.estado === "cancelada"}
+                                      sx={{
+                                        p: 0.3,
+                                        "&:hover": {
+                                          bgcolor: clasePrincipal.estado === "cancelada" ? "transparent" : alpha("#f44336", 0.1),
+                                        },
+                                        opacity: clasePrincipal.estado === "cancelada" ? 0.3 : 1,
+                                      }}
+                                    >
+                                      <DeleteIcon sx={{ fontSize: 14 }} />
+                                    </IconButton>
+                                  )}
                                 </>
                               )}
                             </Box>
@@ -1030,7 +947,7 @@ const ProgramacionClases = () => {
                           </Paper>
                         </Box>
                       ) : (
-                        !isBeneficiario && (
+                        !isBeneficiario && canCreateClase && (
                           <Box
                             sx={{
                               height: "100%",
@@ -1104,7 +1021,7 @@ const ProgramacionClases = () => {
             }}
             sx={{ width: { xs: "120px", sm: "200px" } }}
           />
-          {!isBeneficiario && (
+          {!isBeneficiario && canCreateClase && (
             <Button
               variant="contained"
               startIcon={<AddIcon />}
@@ -1294,22 +1211,6 @@ const ProgramacionClases = () => {
               </Grid>
             </DialogContent>
             <DialogActions sx={{ p: 2 }}>
-              {/* ✅ SOLO BOTÓN DE ASISTENCIA */}
-              <Button
-                variant="contained"
-                startIcon={<AssignmentIcon />}
-                onClick={() => handleAttendanceClase(selectedClase)}
-                disabled={selectedClase.estado === "cancelada"}
-                sx={{
-                  backgroundColor: selectedClase.estado === "cancelada" ? "#9e9e9e" : "#4caf50",
-                  "&:hover": {
-                    backgroundColor: selectedClase.estado === "cancelada" ? "#9e9e9e" : "#388e3c",
-                  },
-                  mr: 1,
-                }}
-              >
-                {selectedClase.estado === "cancelada" ? "Clase Cancelada" : "Registrar Asistencia"}
-              </Button>
               <Button
                 variant="contained"
                 onClick={() => setDetailDialogOpen(false)}
@@ -1327,123 +1228,6 @@ const ProgramacionClases = () => {
         )}
       </Dialog>
 
-      {/* ✅ NUEVO MODAL DE ASISTENCIA */}
-      <Dialog open={attendanceDialogOpen} onClose={() => setAttendanceDialogOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ bgcolor: "#4caf50", color: "white" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <AssignmentIcon />
-            Registrar Asistencia
-          </Box>
-        </DialogTitle>
-        <DialogContent sx={{ mt: 2 }}>
-          {selectedClase && (
-            <>
-              <Typography variant="body1" sx={{ mb: 2 }}>
-                <strong>Clase:</strong> {selectedClase.especialidad}
-              </Typography>
-              <Typography variant="body2" sx={{ mb: 3 }}>
-                <strong>Horario:</strong> {selectedClase.dia} - {selectedClase.hora}
-              </Typography>
-
-              <Divider sx={{ mb: 2 }} />
-
-              <Typography variant="h6" sx={{ mb: 2 }}>
-                Marcar asistencia de beneficiarios:
-              </Typography>
-
-              <Box sx={{ maxHeight: 400, overflow: "auto" }}>
-                {selectedClase.todosLosEstudiantes.map((estudiante) => {
-                  const estudianteData = attendanceData[estudiante.id] || { asistio: false, motivo: "" }
-
-                  return (
-                    <Paper key={estudiante.id} sx={{ p: 2, mb: 2, border: "1px solid #e0e0e0" }}>
-                      <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                        <Checkbox
-                          checked={estudianteData.asistio}
-                          onChange={(e) =>
-                            setAttendanceData((prev) => ({
-                              ...prev,
-                              [estudiante.id]: {
-                                ...prev[estudiante.id],
-                                asistio: e.target.checked,
-                                motivo: e.target.checked ? "" : prev[estudiante.id]?.motivo || "",
-                              },
-                            }))
-                          }
-                          icon={<RadioButtonUncheckedIcon />}
-                          checkedIcon={<CheckCircleIcon />}
-                          sx={{
-                            color: "#4caf50",
-                            "&.Mui-checked": {
-                              color: "#4caf50",
-                            },
-                          }}
-                        />
-                        <Box sx={{ flex: 1, ml: 1 }}>
-                          <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                            {estudiante.nombre}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {estudiante.tipo} - {estudiante.codigoVenta}
-                          </Typography>
-                          {estudiante.tipo === "Beneficiario" && (
-                            <Chip label="Beneficiario" size="small" color="primary" sx={{ ml: 1 }} />
-                          )}
-                        </Box>
-                        <Chip
-                          label={estudianteData.asistio ? "Asistió" : "No asistió"}
-                          color={estudianteData.asistio ? "success" : "error"}
-                          size="small"
-                        />
-                      </Box>
-
-                      {/* Campo de motivo cuando NO asiste */}
-                      {!estudianteData.asistio && (
-                        <TextField
-                          label="Motivo de inasistencia"
-                          value={estudianteData.motivo}
-                          onChange={(e) =>
-                            setAttendanceData((prev) => ({
-                              ...prev,
-                              [estudiante.id]: {
-                                ...prev[estudiante.id],
-                                motivo: e.target.value,
-                              },
-                            }))
-                          }
-                          fullWidth
-                          size="small"
-                          multiline
-                          rows={2}
-                          placeholder="Ej: Enfermedad, viaje, etc."
-                          sx={{ mt: 1 }}
-                          required={!estudianteData.asistio}
-                        />
-                      )}
-                    </Paper>
-                  )
-                })}
-              </Box>
-            </>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setAttendanceDialogOpen(false)}>Cancelar</Button>
-          <Button
-            variant="contained"
-            startIcon={<SaveIcon />}
-            onClick={handleConfirmAttendance}
-            sx={{
-              bgcolor: "#4caf50",
-              "&:hover": {
-                bgcolor: "#388e3c",
-              },
-            }}
-          >
-            Guardar Asistencia
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* Modal editar clase */}
       {/* Reemplazo el modal de edición por el ClassSchedulerModal en modo edición */}
@@ -1490,15 +1274,17 @@ const ProgramacionClases = () => {
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setCancelDialogOpen(false)}>Cancelar</Button>
-          <Button
-            variant="contained"
-            color="warning"
-            startIcon={<CancelIcon />}
-            onClick={handleConfirmCancel}
-            disabled={!cancelMotivo.trim()}
-          >
-            Confirmar Cancelación
-          </Button>
+          {canCancelClase && (
+            <Button
+              variant="contained"
+              color="warning"
+              startIcon={<CancelIcon />}
+              onClick={handleConfirmCancel}
+              disabled={!cancelMotivo.trim()}
+            >
+              Confirmar Cancelación
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 
@@ -1598,65 +1384,71 @@ const ProgramacionClases = () => {
                     </Typography>
                   </Box>
                   <Box sx={{ display: "flex", gap: 0.5 }}>
-                    {/* Botón de cancelar - disponible para todos */}
-                    <IconButton
-                      size="small"
-                      color="warning"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleCancelClase(clase)
-                      }}
-                      disabled={clase.estado === "cancelada"}
-                      sx={{
-                        p: 0.3,
-                        "&:hover": {
-                          bgcolor: clase.estado === "cancelada" ? "transparent" : alpha("#ff9800", 0.1),
-                        },
-                        opacity: clase.estado === "cancelada" ? 0.3 : 1,
-                      }}
-                    >
-                      <CancelIcon sx={{ fontSize: 14 }} />
-                    </IconButton>
+                    {/* Botón de cancelar - según privilegios */}
+                    {canCancelClase && (
+                      <IconButton
+                        size="small"
+                        color="warning"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleCancelClase(clase)
+                        }}
+                        disabled={clase.estado === "cancelada"}
+                        sx={{
+                          p: 0.3,
+                          "&:hover": {
+                            bgcolor: clase.estado === "cancelada" ? "transparent" : alpha("#ff9800", 0.1),
+                          },
+                          opacity: clase.estado === "cancelada" ? 0.3 : 1,
+                        }}
+                      >
+                        <CancelIcon sx={{ fontSize: 14 }} />
+                      </IconButton>
+                    )}
                     
-                    {/* Botones de edición y eliminación - solo para no beneficiarios */}
+                    {/* Botones de edición y eliminación - según privilegios */}
                     {!isBeneficiario && (
                       <>
-                        <IconButton
-                          size="small"
-                          color="primary"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleEditClase(clase)
-                          }}
-                          disabled={clase.estado === "cancelada"}
-                          sx={{
-                            p: 0.3,
-                            "&:hover": {
-                              bgcolor: clase.estado === "cancelada" ? "transparent" : alpha("#1976d2", 0.1),
-                            },
-                            opacity: clase.estado === "cancelada" ? 0.3 : 1,
-                          }}
-                        >
-                          <EditIcon sx={{ fontSize: 14 }} />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDeleteClase(clase)
-                          }}
-                          disabled={clase.estado === "cancelada"}
-                          sx={{
-                            p: 0.3,
-                            "&:hover": {
-                              bgcolor: clase.estado === "cancelada" ? "transparent" : alpha("#f44336", 0.1),
-                            },
-                            opacity: clase.estado === "cancelada" ? 0.3 : 1,
-                          }}
-                        >
-                          <DeleteIcon sx={{ fontSize: 14 }} />
-                        </IconButton>
+                        {canEditClase && (
+                          <IconButton
+                            size="small"
+                            color="primary"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleEditClase(clase)
+                            }}
+                            disabled={clase.estado === "cancelada"}
+                            sx={{
+                              p: 0.3,
+                              "&:hover": {
+                                bgcolor: clase.estado === "cancelada" ? "transparent" : alpha("#1976d2", 0.1),
+                              },
+                              opacity: clase.estado === "cancelada" ? 0.3 : 1,
+                            }}
+                          >
+                            <EditIcon sx={{ fontSize: 14 }} />
+                          </IconButton>
+                        )}
+                        {canDeleteClase && (
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDeleteClase(clase)
+                            }}
+                            disabled={clase.estado === "cancelada"}
+                            sx={{
+                              p: 0.3,
+                              "&:hover": {
+                                bgcolor: clase.estado === "cancelada" ? "transparent" : alpha("#f44336", 0.1),
+                              },
+                              opacity: clase.estado === "cancelada" ? 0.3 : 1,
+                            }}
+                          >
+                            <DeleteIcon sx={{ fontSize: 14 }} />
+                          </IconButton>
+                        )}
                       </>
                     )}
                   </Box>
